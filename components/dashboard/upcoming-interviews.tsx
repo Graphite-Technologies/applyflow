@@ -1,0 +1,64 @@
+'use client'
+
+import Link from 'next/link'
+import { ArrowRight } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import { InterviewDateTile } from '@/components/interviews/interview-card'
+import { INTERVIEW_TYPE_LABEL } from '@/lib/constants'
+import { TODAY, formatTime, relativeDayLabel } from '@/lib/dates'
+import { useAppStore } from '@/lib/store'
+
+export function UpcomingInterviews() {
+  const { interviews, getApplication } = useAppStore()
+  const upcoming = interviews
+    .filter((i) => i.date >= TODAY)
+    .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
+    .slice(0, 4)
+
+  return (
+    <Card className="h-full">
+      <CardHeader>
+        <CardTitle>Upcoming interviews</CardTitle>
+        <CardDescription>Your next conversations.</CardDescription>
+        <CardAction>
+          <Button variant="ghost" size="sm" render={<Link href="/dashboard/interviews" />}>
+            All
+            <ArrowRight />
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        {upcoming.length === 0 ? (
+          <Empty className="border py-8">
+            <EmptyHeader>
+              <EmptyTitle>No interviews scheduled</EmptyTitle>
+              <EmptyDescription>Scheduled interviews will appear here.</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {upcoming.map((interview) => {
+              const app = getApplication(interview.applicationId)
+              return (
+                <li key={interview.id} className="flex items-center gap-3">
+                  <InterviewDateTile date={interview.date} />
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <Link href={`/dashboard/applications/${interview.applicationId}`} className="truncate text-sm font-medium text-foreground hover:underline">
+                      {app?.company}
+                    </Link>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {INTERVIEW_TYPE_LABEL[interview.type]} · {formatTime(interview.time)}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-xs font-medium text-primary">{relativeDayLabel(interview.date)}</span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  )
+}

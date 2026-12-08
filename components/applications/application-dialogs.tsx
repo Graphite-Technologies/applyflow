@@ -1,0 +1,139 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useAppStore } from '@/lib/store'
+import type { Application } from '@/lib/types'
+import { ApplicationForm } from './application-form'
+
+export function AddApplicationDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const router = useRouter()
+  const { addApplication } = useAppStore()
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Add application</DialogTitle>
+          <DialogDescription>Track a new role. You can add notes, interviews and AI analysis later.</DialogDescription>
+        </DialogHeader>
+        {open && (
+          <ApplicationForm
+            compact
+            idPrefix="add"
+            submitLabel="Add application"
+            onCancel={() => onOpenChange(false)}
+            onSubmit={(values) => {
+              const app = addApplication(values)
+              onOpenChange(false)
+              toast.success('Application added', {
+                description: `${app.company} · ${app.title}`,
+                action: { label: 'View', onClick: () => router.push(`/dashboard/applications/${app.id}`) },
+              })
+            }}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function EditApplicationDialog({
+  application,
+  open,
+  onOpenChange,
+}: {
+  application: Application
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const { updateApplication } = useAppStore()
+  const { company, title, location, workArrangement, status, jobUrl, appliedDate, followUpDate, salary, description } =
+    application
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Edit application</DialogTitle>
+          <DialogDescription>
+            Update the details for {application.company} · {application.title}.
+          </DialogDescription>
+        </DialogHeader>
+        {open && (
+          <ApplicationForm
+            compact
+            idPrefix={`edit-${application.id}`}
+            submitLabel="Save changes"
+            initialValues={{ company, title, location, workArrangement, status, jobUrl, appliedDate, followUpDate, salary, description }}
+            onCancel={() => onOpenChange(false)}
+            onSubmit={(values) => {
+              updateApplication(application.id, values)
+              onOpenChange(false)
+              toast.success('Application updated', { description: `${values.company} · ${values.title}` })
+            }}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function DeleteApplicationDialog({
+  application,
+  open,
+  onOpenChange,
+  onDeleted,
+}: {
+  application: Application
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onDeleted?: () => void
+}) {
+  const { deleteApplication } = useAppStore()
+
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete this application?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {application.company} · {application.title} will be permanently removed, including its notes, saved AI
+            analysis and scheduled interviews.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <Button
+            variant="destructive"
+            onClick={() => {
+              onOpenChange(false)
+              onDeleted?.()
+              deleteApplication(application.id)
+              toast.success('Application deleted', { description: `${application.company} · ${application.title}` })
+            }}
+          >
+            Delete application
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}

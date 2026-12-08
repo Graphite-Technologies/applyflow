@@ -1,0 +1,225 @@
+'use client'
+
+import { useState } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { ArrowLeft, CalendarPlus, ExternalLink, FileSearch, Pencil, Sparkles, Trash2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { AnalysisResults } from '@/components/ai-analysis/analysis-results'
+import { InterviewCard } from '@/components/interviews/interview-card'
+import { ScheduleInterviewDialog } from '@/components/interviews/schedule-interview-dialog'
+import { PageContainer, PageHeader } from '@/components/layout/page-header'
+import { WORK_ARRANGEMENT_LABEL } from '@/lib/constants'
+import { TODAY, formatDate } from '@/lib/dates'
+import { useAppStore } from '@/lib/store'
+import { DeleteApplicationDialog, EditApplicationDialog } from './application-dialogs'
+import { NotesTimeline } from './notes-timeline'
+import { StatusSelect } from './status-select'
+
+export function ApplicationDetailView({ id }: { id: string }) {
+  const router = useRouter()
+  const { getApplication, interviews } = useAppStore()
+  const app = getApplication(id)
+  const [editOpen, setEditOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [scheduleOpen, setScheduleOpen] = useState(false)
+
+  if (!app) {
+    return (
+      <PageContainer>
+        <Empty className="rounded-xl border bg-card py-20">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <FileSearch />
+            </EmptyMedia>
+            <EmptyTitle>Application not found</EmptyTitle>
+            <EmptyDescription>It may have been deleted, or the link is incorrect.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button render={<Link href="/dashboard/applications" />}>Back to applications</Button>
+          </EmptyContent>
+        </Empty>
+      </PageContainer>
+    )
+  }
+
+  const appInterviews = interviews
+    .filter((i) => i.applicationId === app.id)
+    .sort((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`))
+
+  const details = [
+    { label: 'Location', value: app.location || '—' },
+    { label: 'Work arrangement', value: WORK_ARRANGEMENT_LABEL[app.workArrangement] },
+    { label: 'Applied', value: formatDate(app.appliedDate) },
+    { label: 'Follow-up', value: formatDate(app.followUpDate) },
+    { label: 'Salary', value: app.salary || '—' },
+  ]
+
+  return (
+    <PageContainer>
+      <PageHeader
+        eyebrow={
+          <Button variant="ghost" size="sm" className="-ml-2.5 w-fit text-muted-foreground" render={<Link href="/dashboard/applications" />}>
+            <ArrowLeft />
+            Applications
+          </Button>
+        }
+        title={app.title}
+        description={<span className="text-base text-foreground">{app.company}</span>}
+        actions={
+          <>
+            <Button variant="outline" onClick={() => setEditOpen(true)}>
+              <Pencil />
+              Edit
+            </Button>
+            <Button variant="outline" onClick={() => setScheduleOpen(true)}>
+              <CalendarPlus />
+              Schedule interview
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Delete application" onClick={() => setDeleteOpen(true)}>
+              <Trash2 />
+            </Button>
+          </>
+        }
+      />
+
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        <Card className="lg:order-last">
+          <CardHeader>
+            <CardTitle>Details</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-5">
+            <div className="flex flex-col gap-2">
+              <span className="text-sm text-muted-foreground" id="detail-status-label">
+                Status
+              </span>
+              <StatusSelect application={app} className="w-full" />
+            </div>
+            <dl className="flex flex-col divide-y text-sm">
+              {details.map((d) => (
+                <div key={d.label} className="flex justify-between gap-4 py-2.5 first:pt-0">
+                  <dt className="text-muted-foreground">{d.label}</dt>
+                  <dd className="text-right font-medium text-foreground tabular-nums">{d.value}</dd>
+                </div>
+              ))}
+            </dl>
+            {app.jobUrl ? (
+              <Button variant="outline" className="w-full" render={<a href={app.jobUrl} target="_blank" rel="noopener noreferrer" />}>
+                View job posting
+                <ExternalLink />
+                <span className="sr-only">(opens in a new tab)</span>
+              </Button>
+            ) : (
+              <p className="text-sm text-muted-foreground">No job URL saved.</p>
+            )}
+          </CardContent>
+        </Card>
+
+        <div className="min-w-0 lg:col-span-2">
+          <Tabs defaultValue="overview" className="gap-4">
+            <TabsList className="w-full overflow-x-auto sm:w-fit">
+              <TabsTrigger value="overview">Description</TabsTrigger>
+              <TabsTrigger value="notes">Notes ({app.notes.length})</TabsTrigger>
+              <TabsTrigger value="analysis">AI analysis</TabsTrigger>
+              <TabsTrigger value="interviews">Interviews ({appInterviews.length})</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="overview">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Job description</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {app.description ? (
+                    <p className="text-sm leading-relaxed whitespace-pre-line text-foreground">{app.description}</p>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No description saved. Edit the application to paste it in.</p>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="notes">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Notes timeline</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <NotesTimeline application={app} />
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="analysis">
+              {app.analysis ? (
+                <div className="flex flex-col gap-3">
+                  <div className="flex justify-end">
+                    <Button variant="outline" size="sm" render={<Link href={`/dashboard/ai-analysis?applicationId=${app.id}`} />}>
+                      <Sparkles />
+                      Re-run analysis
+                    </Button>
+                  </div>
+                  <AnalysisResults analysis={app.analysis} />
+                </div>
+              ) : (
+                <Empty className="rounded-xl border bg-card py-14">
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <Sparkles />
+                    </EmptyMedia>
+                    <EmptyTitle>No saved analysis</EmptyTitle>
+                    <EmptyDescription>Analyse this job description to see skill matches and interview topics.</EmptyDescription>
+                  </EmptyHeader>
+                  <EmptyContent>
+                    <Button render={<Link href={`/dashboard/ai-analysis?applicationId=${app.id}`} />}>
+                      <Sparkles />
+                      Analyse with AI
+                    </Button>
+                  </EmptyContent>
+                </Empty>
+              )}
+            </TabsContent>
+
+            <TabsContent value="interviews">
+              {appInterviews.length === 0 ? (
+                <Empty className="rounded-xl border bg-card py-14">
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <CalendarPlus />
+                    </EmptyMedia>
+                    <EmptyTitle>No interviews yet</EmptyTitle>
+                    <EmptyDescription>Schedule an interview to keep prep notes and reminders together.</EmptyDescription>
+                  </EmptyHeader>
+                  <EmptyContent>
+                    <Button onClick={() => setScheduleOpen(true)}>
+                      <CalendarPlus />
+                      Schedule interview
+                    </Button>
+                  </EmptyContent>
+                </Empty>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {appInterviews.map((i) => (
+                    <InterviewCard key={i.id} interview={i} past={i.date < TODAY} />
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
+        </div>
+      </div>
+
+      <EditApplicationDialog application={app} open={editOpen} onOpenChange={setEditOpen} />
+      <DeleteApplicationDialog
+        application={app}
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        onDeleted={() => router.push('/dashboard/applications')}
+      />
+      <ScheduleInterviewDialog open={scheduleOpen} onOpenChange={setScheduleOpen} defaultApplicationId={app.id} />
+    </PageContainer>
+  )
+}
