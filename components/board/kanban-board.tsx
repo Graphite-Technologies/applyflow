@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowRightLeft, Plus } from 'lucide-react'
+import { ArrowRightLeft, Loader2, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,12 +13,14 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { AddApplicationDialog } from '@/components/applications/application-dialogs'
 import { StatusDot } from '@/components/applications/status-badge'
 import { PageContainer, PageHeader } from '@/components/layout/page-header'
 import { STATUSES, STATUS_LABEL, WORK_ARRANGEMENT_LABEL } from '@/lib/constants'
 import { formatDate } from '@/lib/dates'
-import { useAppStore } from '@/lib/store'
+import { useApplications } from '@/lib/queries/applications'
+import { useUpdateApplicationStatus } from '@/lib/queries/mutations'
 import type { Application, ApplicationStatus } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -67,14 +69,52 @@ function BoardCard({ app, onMove }: { app: Application; onMove: (app: Applicatio
 }
 
 export function KanbanBoard() {
-  const { applications, setStatus } = useAppStore()
+  const applicationsQuery = useApplications()
+  const applications = applicationsQuery.data ?? []
+  const updateStatus = useUpdateApplicationStatus()
   const [dragOver, setDragOver] = useState<ApplicationStatus | null>(null)
   const [addOpen, setAddOpen] = useState(false)
 
   function move(app: Application, status: ApplicationStatus) {
     if (app.status === status) return
-    setStatus(app.id, status)
-    toast.success(`Moved to ${STATUS_LABEL[status]}`, { description: `${app.company} · ${app.title}` })
+    updateStatus.mutate(
+      { id: app.id, status },
+      {
+        onSuccess: () => toast.success(`Moved to ${STATUS_LABEL[status]}`, { description: `${app.company} · ${app.title}` }),
+        onError: (error) => toast.error('Could not update status', { description: error.message }),
+      },
+    )
+  }
+
+  if (applicationsQuery.isLoading) {
+    return (
+      <PageContainer className="max-w-none">
+        <PageHeader title="Board" description="See your pipeline at a glance." />
+        <div className="flex items-center justify-center gap-2 rounded-xl border bg-card py-16 text-sm text-muted-foreground">
+          <Loader2 className="animate-spin" />
+          Loading board…
+        </div>
+      </PageContainer>
+    )
+  }
+
+  if (applicationsQuery.isError) {
+    return (
+      <PageContainer className="max-w-none">
+        <PageHeader title="Board" description="See your pipeline at a glance." />
+        <Empty className="rounded-xl border bg-card py-16">
+          <EmptyHeader>
+            <EmptyTitle>Could not load board</EmptyTitle>
+            <EmptyDescription>Something went wrong while fetching your applications.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button variant="outline" onClick={() => applicationsQuery.refetch()}>
+              Retry
+            </Button>
+          </EmptyContent>
+        </Empty>
+      </PageContainer>
+    )
   }
 
   return (

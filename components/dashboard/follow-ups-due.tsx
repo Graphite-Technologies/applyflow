@@ -7,11 +7,14 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { daysUntil, formatDate, relativeDayLabel } from '@/lib/dates'
-import { useAppStore } from '@/lib/store'
+import { useApplications } from '@/lib/queries/applications'
+import { useUpdateApplication } from '@/lib/queries/mutations'
 import { cn } from '@/lib/utils'
 
 export function FollowUpsDue() {
-  const { applications, updateApplication } = useAppStore()
+  const applicationsQuery = useApplications()
+  const updateApplication = useUpdateApplication()
+  const applications = applicationsQuery.data ?? []
   const due = applications
     .filter((a) => a.followUpDate && !['offer', 'rejected'].includes(a.status) && daysUntil(a.followUpDate) <= 7)
     .sort((a, b) => (a.followUpDate ?? '').localeCompare(b.followUpDate ?? ''))
@@ -24,7 +27,9 @@ export function FollowUpsDue() {
         <CardDescription>Check in with recruiters over the next 7 days.</CardDescription>
       </CardHeader>
       <CardContent>
-        {due.length === 0 ? (
+        {applicationsQuery.isLoading ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>
+        ) : due.length === 0 ? (
           <Empty className="border py-8">
             <EmptyHeader>
               <EmptyTitle>All caught up</EmptyTitle>
@@ -54,8 +59,27 @@ export function FollowUpsDue() {
                     size="icon-sm"
                     aria-label={`Mark follow-up with ${app.company} as done`}
                     onClick={() => {
-                      updateApplication(app.id, { followUpDate: null })
-                      toast.success('Follow-up done', { description: `${app.company} · ${app.title}` })
+                      updateApplication.mutate(
+                        {
+                          id: app.id,
+                          input: {
+                            company: app.company,
+                            title: app.title,
+                            location: app.location,
+                            workArrangement: app.workArrangement,
+                            status: app.status,
+                            jobUrl: app.jobUrl,
+                            appliedDate: app.appliedDate,
+                            followUpDate: null,
+                            salary: app.salary,
+                            description: app.description,
+                          },
+                        },
+                        {
+                          onSuccess: () => toast.success('Follow-up done', { description: `${app.company} · ${app.title}` }),
+                          onError: (error) => toast.error('Could not update follow-up', { description: error.message }),
+                        },
+                      )
                     }}
                   >
                     <Check />

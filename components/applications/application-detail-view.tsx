@@ -3,30 +3,64 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, CalendarPlus, ExternalLink, FileSearch, Pencil, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowLeft, CalendarPlus, ExternalLink, FileSearch, Loader2, Pencil, Sparkles, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { AnalysisResults } from '@/components/ai-analysis/analysis-results'
 import { InterviewCard } from '@/components/interviews/interview-card'
 import { ScheduleInterviewDialog } from '@/components/interviews/schedule-interview-dialog'
 import { PageContainer, PageHeader } from '@/components/layout/page-header'
 import { WORK_ARRANGEMENT_LABEL } from '@/lib/constants'
-import { TODAY, formatDate } from '@/lib/dates'
-import { useAppStore } from '@/lib/store'
+import { formatDate, todayIso } from '@/lib/dates'
+import { useApplication } from '@/lib/queries/applications'
+import { useAnalysis } from '@/lib/queries/analysis'
+import { useInterviews } from '@/lib/queries/interviews'
+import { useNotes } from '@/lib/queries/notes'
 import { DeleteApplicationDialog, EditApplicationDialog } from './application-dialogs'
 import { NotesTimeline } from './notes-timeline'
 import { StatusSelect } from './status-select'
 
 export function ApplicationDetailView({ id }: { id: string }) {
   const router = useRouter()
-  const { getApplication, interviews } = useAppStore()
-  const app = getApplication(id)
+  const applicationQuery = useApplication(id)
+  const interviewsQuery = useInterviews()
+  const notesQuery = useNotes(id)
+  const analysisQuery = useAnalysis(id)
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [scheduleOpen, setScheduleOpen] = useState(false)
 
+  if (applicationQuery.isLoading) {
+    return (
+      <PageContainer>
+        <Skeleton className="h-40 w-full" />
+      </PageContainer>
+    )
+  }
+
+  if (applicationQuery.isError) {
+    return (
+      <PageContainer>
+        <Empty className="rounded-xl border bg-card py-20">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <FileSearch />
+            </EmptyMedia>
+            <EmptyTitle>Could not load application</EmptyTitle>
+            <EmptyDescription>Something went wrong. Refresh to try again.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button render={<Link href="/dashboard/applications" />}>Back to applications</Button>
+          </EmptyContent>
+        </Empty>
+      </PageContainer>
+    )
+  }
+
+  const app = applicationQuery.data
   if (!app) {
     return (
       <PageContainer>
@@ -46,9 +80,11 @@ export function ApplicationDetailView({ id }: { id: string }) {
     )
   }
 
-  const appInterviews = interviews
+  const appInterviews = (interviewsQuery.data ?? [])
     .filter((i) => i.applicationId === app.id)
     .sort((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`))
+  const noteCount = notesQuery.data?.length ?? 0
+  const analysis = analysisQuery.data ?? null
 
   const details = [
     { label: 'Location', value: app.location || '—' },
@@ -122,7 +158,7 @@ export function ApplicationDetailView({ id }: { id: string }) {
           <Tabs defaultValue="overview" className="gap-4">
             <TabsList className="w-full overflow-x-auto sm:w-fit">
               <TabsTrigger value="overview">Description</TabsTrigger>
-              <TabsTrigger value="notes">Notes ({app.notes.length})</TabsTrigger>
+              <TabsTrigger value="notes">Notes ({noteCount})</TabsTrigger>
               <TabsTrigger value="analysis">AI analysis</TabsTrigger>
               <TabsTrigger value="interviews">Interviews ({appInterviews.length})</TabsTrigger>
             </TabsList>
@@ -154,7 +190,16 @@ export function ApplicationDetailView({ id }: { id: string }) {
             </TabsContent>
 
             <TabsContent value="analysis">
-              {app.analysis ? (
+              {analysisQuery.isLoading ? (
+                <Card>
+                  <CardContent>
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Loader2 className="animate-spin" />
+                      Loading analysis…
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : analysis ? (
                 <div className="flex flex-col gap-3">
                   <div className="flex justify-end">
                     <Button variant="outline" size="sm" render={<Link href={`/dashboard/ai-analysis?applicationId=${app.id}`} />}>
@@ -162,7 +207,7 @@ export function ApplicationDetailView({ id }: { id: string }) {
                       Re-run analysis
                     </Button>
                   </div>
-                  <AnalysisResults analysis={app.analysis} />
+                  <AnalysisResults analysis={analysis} />
                 </div>
               ) : (
                 <Empty className="rounded-xl border bg-card py-14">
@@ -203,7 +248,7 @@ export function ApplicationDetailView({ id }: { id: string }) {
               ) : (
                 <div className="flex flex-col gap-3">
                   {appInterviews.map((i) => (
-                    <InterviewCard key={i.id} interview={i} past={i.date < TODAY} />
+                    <InterviewCard key={i.id} interview={i} past={i.date < todayIso()} />
                   ))}
                 </div>
               )}

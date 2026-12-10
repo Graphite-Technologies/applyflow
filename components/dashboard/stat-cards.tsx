@@ -1,10 +1,16 @@
 'use client'
 
 import { Award, Briefcase, CalendarClock, Send } from 'lucide-react'
-import { useAppStore } from '@/lib/store'
+import { useApplications } from '@/lib/queries/applications'
+import { useInterviews } from '@/lib/queries/interviews'
 
 export function StatCards() {
-  const { applications, interviews } = useAppStore()
+  const applicationsQuery = useApplications()
+  const interviewsQuery = useInterviews()
+  const applications = applicationsQuery.data ?? []
+  const interviews = interviewsQuery.data ?? []
+  const loading = applicationsQuery.isLoading || interviewsQuery.isLoading
+
   const submitted = applications.filter((a) => a.status !== 'saved').length
   const offers = applications.filter((a) => a.status === 'offer').length
   const responseRate = submitted
@@ -26,8 +32,10 @@ export function StatCards() {
             <p className="text-sm text-muted-foreground">{stat.label}</p>
             <stat.icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </div>
-          <p className="text-3xl font-semibold tracking-tight tabular-nums text-foreground">{stat.value}</p>
-          <p className="text-xs text-muted-foreground">{stat.hint}</p>
+          <p className="text-3xl font-semibold tracking-tight tabular-nums text-foreground">
+            {loading ? '—' : stat.value}
+          </p>
+          <p className="text-xs text-muted-foreground">{loading ? 'Loading…' : stat.hint}</p>
         </div>
       ))}
     </section>

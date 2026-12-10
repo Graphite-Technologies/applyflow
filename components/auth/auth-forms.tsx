@@ -5,33 +5,58 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Loader2, MailCheck } from 'lucide-react'
 import { toast } from 'sonner'
+import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { createClient } from '@/lib/supabase/client'
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const signInSchema = z.object({
+  email: z.email('Enter a valid email address.'),
+  password: z.string().min(1, 'Enter your password.'),
+})
+
+const signUpSchema = z.object({
+  name: z.string().trim().min(1, 'Enter your full name.'),
+  email: z.email('Enter a valid email address.'),
+  password: z.string().min(8, 'Use at least 8 characters.'),
+})
+
+const forgotPasswordSchema = z.object({
+  email: z.email('Enter a valid email address.'),
+})
+
+const updatePasswordSchema = z
+  .object({
+    password: z.string().min(8, 'Use at least 8 characters.'),
+    confirm: z.string().min(1, 'Confirm your new password.'),
+  })
+  .refine((v) => v.password === v.confirm, {
+    path: ['confirm'],
+    message: 'Passwords do not match.',
+  })
 
 type Errors = Record<string, string | undefined>
 
-function useMockSubmit() {
-  const [errors, setErrors] = useState<Errors>({})
-  const [submitting, setSubmitting] = useState(false)
-
-  async function run(prefix: string, next: Errors, action: () => void) {
-    setErrors(next)
-    const first = Object.keys(next).find((k) => next[k])
-    if (first) {
-      document.getElementById(`${prefix}-${first}`)?.focus()
-      return
-    }
-    setSubmitting(true)
-    await new Promise((r) => setTimeout(r, 700))
-    setSubmitting(false)
-    action()
+function toFieldErrors(error: z.ZodError): Errors {
+  const errors: Errors = {}
+  for (const issue of error.issues) {
+    const key = issue.path[0]
+    if (typeof key === 'string' && !errors[key]) errors[key] = issue.message
   }
+  return errors
+}
 
-  return { errors, setErrors, submitting, run }
+function messageFromError(error: { message?: string } | null, fallback: string): string {
+  const message = error?.message ?? ''
+  if (/invalid login credentials/i.test(message)) return 'Invalid email or password.'
+  if (/email not confirmed/i.test(message)) return 'Please confirm your email address before signing in.'
+  if (/already registered|already exists/i.test(message)) return 'An account with this email already exists.'
+  if (/password should be at least/i.test(message)) return 'Password must be at least 8 characters.'
+  if (/session.*(missing|expired)|refresh token not found/i.test(message))
+    return 'Your reset link has expired. Request a new one below.'
+  return message || fallback
 }
 
 function TextField({
@@ -55,9 +80,38 @@ function TextField({
 
 export function LoginForm() {
   const router = useRouter()
-  const [email, setEmail] = useState('maya.okafor@example.com')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const { errors, submitting, run } = useMockSubmit()
+  const [errors, setErrors] = useState<Errors>({})
+  const [formError, setFormError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault()
+    setFormError('')
+    const parsed = signInSchema.safeParse({ email, password })
+    if (!parsed.success) {
+      setErrors(toFieldErrors(parsed.error))
+      return
+    }
+    setErrors({})
+    setSubmitting(true)
+
+    const supabase = createClient()
+    const { error } = await supabase.auth.signInWithPassword({
+      email: parsed.data.email,
+      password: parsed.data.password,
+    })
+    setSubmitting(false)
+
+    if (error) {
+      setFormError(messageFromError(error, 'Unable to sign in. Please try again.'))
+      return
+    }
+
+    router.replace('/dashboard')
+    router.refresh()
+  }
 
   return (
     <Card>
@@ -66,26 +120,17 @@ export function LoginForm() {
         <CardDescription>Sign in to keep your job search moving.</CardDescription>
       </CardHeader>
       <CardContent>
-        <form
-          noValidate
-          className="flex flex-col gap-6"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void run(
-              'login',
-              {
-                email: EMAIL_RE.test(email) ? undefined : 'Enter a valid email address.',
-                password: password ? undefined : 'Enter your password.',
-              },
-              () => {
-                toast.success('Signed in', { description: 'Demo mode — any password works.' })
-                router.push('/dashboard')
-              },
-            )
-          }}
-        >
+        <form noValidate className="flex flex-col gap-6" onSubmit={handleSubmit}>
           <FieldGroup>
-            <TextField id="login-email" label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
+            <TextField
+              id="login-email"
+              label="Email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              error={errors.email}
+            />
             <TextField
               id="login-password"
               label="Password"
@@ -101,6 +146,7 @@ export function LoginForm() {
               }
             />
           </FieldGroup>
+          {formError && <p className="text-sm text-destructive">{formError}</p>}
           <Button type="submit" disabled={submitting}>
             {submitting && <Loader2 className="animate-spin" />}
             Sign in
@@ -122,9 +168,69 @@ export function LoginForm() {
 export function SignupForm() {
   const router = useRouter()
   const [values, setValues] = useState({ name: '', email: '', password: '' })
-  const { errors, submitting, run } = useMockSubmit()
+  const [errors, setErrors] = useState<Errors>({})
+  const [formError, setFormError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [confirmationSentTo, setConfirmationSentTo] = useState<string | null>(null)
   const set = (key: keyof typeof values) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setValues((v) => ({ ...v, [key]: e.target.value }))
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault()
+    setFormError('')
+    const parsed = signUpSchema.safeParse(values)
+    if (!parsed.success) {
+      setErrors(toFieldErrors(parsed.error))
+      return
+    }
+    setErrors({})
+    setSubmitting(true)
+
+    const supabase = createClient()
+    const { data, error } = await supabase.auth.signUp({
+      email: parsed.data.email,
+      password: parsed.data.password,
+      options: {
+        data: { full_name: parsed.data.name },
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+      },
+    })
+    setSubmitting(false)
+
+    if (error) {
+      setFormError(messageFromError(error, 'Unable to create your account. Please try again.'))
+      return
+    }
+
+    if (data.session) {
+      toast.success('Account created', { description: 'Welcome to ApplyFlow.' })
+      router.replace('/dashboard')
+      router.refresh()
+      return
+    }
+
+    setConfirmationSentTo(parsed.data.email)
+  }
+
+  if (confirmationSentTo) {
+    return (
+      <Card>
+        <CardHeader className="items-center text-center">
+          <div className="mx-auto flex size-11 items-center justify-center rounded-full bg-secondary text-primary">
+            <MailCheck className="size-5" aria-hidden="true" />
+          </div>
+          <CardTitle className="text-xl">Confirm your email</CardTitle>
+          <CardDescription>
+            We sent a confirmation link to <span className="font-medium text-foreground">{confirmationSentTo}</span>. Open it
+            to activate your account.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2">
+          <Button render={<Link href="/login" />}>Back to sign in</Button>
+        </CardContent>
+      </Card>
+    )
+  }
 
   return (
     <Card>
@@ -133,25 +239,7 @@ export function SignupForm() {
         <CardDescription>Track applications, prepare for interviews and analyse roles with AI.</CardDescription>
       </CardHeader>
       <CardContent>
-        <form
-          noValidate
-          className="flex flex-col gap-6"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void run(
-              'signup',
-              {
-                name: values.name.trim() ? undefined : 'Enter your full name.',
-                email: EMAIL_RE.test(values.email) ? undefined : 'Enter a valid email address.',
-                password: values.password.length >= 8 ? undefined : 'Use at least 8 characters.',
-              },
-              () => {
-                toast.success('Account created', { description: 'Welcome to ApplyFlow.' })
-                router.push('/dashboard')
-              },
-            )
-          }}
-        >
+        <form noValidate className="flex flex-col gap-6" onSubmit={handleSubmit}>
           <FieldGroup>
             <TextField id="signup-name" label="Full name" autoComplete="name" value={values.name} onChange={set('name')} error={errors.name} />
             <TextField id="signup-email" label="Email" type="email" autoComplete="email" value={values.email} onChange={set('email')} error={errors.email} />
@@ -162,6 +250,7 @@ export function SignupForm() {
               <FieldError>{errors.password}</FieldError>
             </Field>
           </FieldGroup>
+          {formError && <p className="text-sm text-destructive">{formError}</p>}
           <Button type="submit" disabled={submitting}>
             {submitting && <Loader2 className="animate-spin" />}
             Create account
@@ -182,8 +271,36 @@ export function SignupForm() {
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState('')
+  const [errors, setErrors] = useState<Errors>({})
+  const [formError, setFormError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
   const [sentTo, setSentTo] = useState<string | null>(null)
-  const { errors, submitting, run } = useMockSubmit()
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault()
+    setFormError('')
+    const parsed = forgotPasswordSchema.safeParse({ email })
+    if (!parsed.success) {
+      setErrors(toFieldErrors(parsed.error))
+      return
+    }
+    setErrors({})
+    setSubmitting(true)
+
+    const supabase = createClient()
+    const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+      redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+    })
+    setSubmitting(false)
+
+    if (error) {
+      setFormError(messageFromError(error, 'Unable to send a reset link. Please try again.'))
+      return
+    }
+
+    setSentTo(parsed.data.email)
+    toast.success('Reset link sent')
+  }
 
   return (
     <Card>
@@ -212,20 +329,11 @@ export function ForgotPasswordForm() {
             <CardDescription>Enter your account email and we&apos;ll send you a reset link.</CardDescription>
           </CardHeader>
           <CardContent>
-            <form
-              noValidate
-              className="flex flex-col gap-6"
-              onSubmit={(e) => {
-                e.preventDefault()
-                void run('forgot', { email: EMAIL_RE.test(email) ? undefined : 'Enter a valid email address.' }, () => {
-                  setSentTo(email.trim())
-                  toast.success('Reset link sent')
-                })
-              }}
-            >
+            <form noValidate className="flex flex-col gap-6" onSubmit={handleSubmit}>
               <FieldGroup>
                 <TextField id="forgot-email" label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
               </FieldGroup>
+              {formError && <p className="text-sm text-destructive">{formError}</p>}
               <Button type="submit" disabled={submitting}>
                 {submitting && <Loader2 className="animate-spin" />}
                 Send reset link
@@ -240,6 +348,88 @@ export function ForgotPasswordForm() {
           </CardFooter>
         </>
       )}
+    </Card>
+  )
+}
+
+export function UpdatePasswordForm() {
+  const router = useRouter()
+  const [values, setValues] = useState({ password: '', confirm: '' })
+  const [errors, setErrors] = useState<Errors>({})
+  const [formError, setFormError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const set = (key: keyof typeof values) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setValues((v) => ({ ...v, [key]: e.target.value }))
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault()
+    setFormError('')
+    const parsed = updatePasswordSchema.safeParse(values)
+    if (!parsed.success) {
+      setErrors(toFieldErrors(parsed.error))
+      return
+    }
+    setErrors({})
+    setSubmitting(true)
+
+    const supabase = createClient()
+    const { error } = await supabase.auth.updateUser({ password: parsed.data.password })
+    setSubmitting(false)
+
+    if (error) {
+      setFormError(messageFromError(error, 'Unable to update your password. Please try again.'))
+      return
+    }
+
+    toast.success('Password updated', { description: 'You can now sign in with your new password.' })
+    router.replace('/dashboard')
+    router.refresh()
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-xl">Set a new password</CardTitle>
+        <CardDescription>Choose a new password for your ApplyFlow account.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form noValidate className="flex flex-col gap-6" onSubmit={handleSubmit}>
+          <FieldGroup>
+            <TextField
+              id="reset-password"
+              label="New password"
+              type="password"
+              autoComplete="new-password"
+              value={values.password}
+              onChange={set('password')}
+              error={errors.password}
+            />
+            <TextField
+              id="reset-confirm"
+              label="Confirm new password"
+              type="password"
+              autoComplete="new-password"
+              value={values.confirm}
+              onChange={set('confirm')}
+              error={errors.confirm}
+            />
+          </FieldGroup>
+          {formError && (
+            <div className="flex flex-col gap-1 text-sm text-destructive">
+              <p>{formError}</p>
+              {/expired/i.test(formError) && (
+                <Link href="/forgot-password" className="text-primary hover:underline">
+                  Request a new reset link
+                </Link>
+              )}
+            </div>
+          )}
+          <Button type="submit" disabled={submitting}>
+            {submitting && <Loader2 className="animate-spin" />}
+            Update password
+          </Button>
+        </form>
+      </CardContent>
     </Card>
   )
 }

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2, LogOut } from 'lucide-react'
+import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import {
   AlertDialog,
@@ -16,20 +17,31 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import { Field, FieldContent, FieldDescription, FieldLabel, FieldGroup } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Separator } from '@/components/ui/separator'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { PageContainer, PageHeader } from '@/components/layout/page-header'
-import { useAppStore } from '@/lib/store'
+import { useAuthUser } from '@/components/auth/auth-provider'
+import { createClient } from '@/lib/supabase/client'
+import { useProfile } from '@/lib/queries/profile'
+import { useUpdateNotificationPreferences, useUpdateTimezone } from '@/lib/queries/mutations'
 
 const TIMEZONES = [
+  { value: 'UTC', label: 'UTC' },
   { value: 'Europe/London', label: 'London (GMT)' },
   { value: 'Europe/Berlin', label: 'Berlin (CET)' },
   { value: 'America/New_York', label: 'New York (ET)' },
   { value: 'America/Los_Angeles', label: 'Los Angeles (PT)' },
   { value: 'Asia/Singapore', label: 'Singapore (SGT)' },
+]
+
+const THEME_OPTIONS = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'system', label: 'System' },
 ]
 
 const NOTIFICATION_PREFS = [
@@ -41,22 +53,11 @@ const NOTIFICATION_PREFS = [
 
 type PrefId = (typeof NOTIFICATION_PREFS)[number]['id']
 
-function AccountSection() {
-  const { profile, updateProfile } = useAppStore()
-  const [email, setEmail] = useState(profile.email)
-  const [timezone, setTimezone] = useState('Europe/London')
-  const [error, setError] = useState('')
+const DEFAULT_PREFS: Record<PrefId, boolean> = { followups: true, interviews: true, weekly: false, product: false }
 
-  function save(event: React.FormEvent) {
-    event.preventDefault()
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError('Enter a valid email address.')
-      return
-    }
-    setError('')
-    updateProfile({ ...profile, email: email.trim() })
-    toast.success('Account settings saved')
-  }
+function AccountSection({ timezone, email }: { timezone: string | null; email: string }) {
+  const updateTimezone = useUpdateTimezone()
+  const [value, setValue] = useState(timezone ?? 'UTC')
 
   return (
     <Card>
@@ -65,16 +66,26 @@ function AccountSection() {
         <CardDescription>Your sign-in email and regional preferences.</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={save} noValidate className="flex flex-col gap-6">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            updateTimezone.mutate(value, {
+              onSuccess: () => toast.success('Account settings saved'),
+              onError: (error) => toast.error('Could not save settings', { description: error.message }),
+            })
+          }}
+          noValidate
+          className="flex flex-col gap-6"
+        >
           <FieldGroup className="grid gap-4 sm:grid-cols-2">
-            <Field data-invalid={!!error || undefined}>
+            <Field>
               <FieldLabel htmlFor="settings-email">Email address</FieldLabel>
-              <Input id="settings-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!error} />
-              <FieldError>{error}</FieldError>
+              <Input id="settings-email" type="email" value={email} disabled />
+              <FieldDescription>Email is managed by your sign-in account.</FieldDescription>
             </Field>
             <Field>
               <FieldLabel htmlFor="settings-timezone">Time zone</FieldLabel>
-              <Select items={TIMEZONES} value={timezone} onValueChange={(v) => v && setTimezone(v as string)}>
+              <Select items={TIMEZONES} value={value} onValueChange={(v) => v && setValue(v as string)}>
                 <SelectTrigger id="settings-timezone" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
@@ -88,7 +99,8 @@ function AccountSection() {
               </Select>
             </Field>
           </FieldGroup>
-          <Button type="submit" className="self-end">
+          <Button type="submit" className="self-end" disabled={updateTimezone.isPending}>
+            {updateTimezone.isPending && <Loader2 className="animate-spin" />}
             Save changes
           </Button>
         </form>
@@ -97,88 +109,27 @@ function AccountSection() {
   )
 }
 
-function SecuritySection() {
-  const [values, setValues] = useState({ current: '', next: '', confirm: '' })
-  const [errors, setErrors] = useState<Partial<typeof values>>({})
-  const [saving, setSaving] = useState(false)
-  const [twoFactor, setTwoFactor] = useState(false)
-
-  async function save(event: React.FormEvent) {
-    event.preventDefault()
-    const next: Partial<typeof values> = {}
-    if (!values.current) next.current = 'Enter your current password.'
-    if (values.next.length < 8) next.next = 'Use at least 8 characters.'
-    if (values.confirm !== values.next) next.confirm = 'Passwords do not match.'
-    setErrors(next)
-    const first = Object.keys(next)[0]
-    if (first) {
-      document.getElementById(`password-${first}`)?.focus()
-      return
+function NotificationsSection({ prefs }: { prefs: Record<string, unknown> }) {
+  const updatePrefs = useUpdateNotificationPreferences()
+  const [values, setValues] = useState<Record<PrefId, boolean>>(() => {
+    const next = { ...DEFAULT_PREFS }
+    for (const id of Object.keys(DEFAULT_PREFS) as PrefId[]) {
+      if (typeof prefs[id] === 'boolean') next[id] = prefs[id] as boolean
     }
-    setSaving(true)
-    await new Promise((r) => setTimeout(r, 600))
-    setSaving(false)
-    setValues({ current: '', next: '', confirm: '' })
-    toast.success('Password updated')
+    return next
+  })
+
+  function toggle(id: PrefId, checked: boolean) {
+    const next = { ...values, [id]: checked }
+    setValues(next)
+    updatePrefs.mutate(next, {
+      onSuccess: () => toast.success(`${NOTIFICATION_PREFS.find((p) => p.id === id)?.label ?? 'Preference'} ${checked ? 'on' : 'off'}`),
+      onError: (error) => {
+        setValues(values)
+        toast.error('Could not save preferences', { description: error.message })
+      },
+    })
   }
-
-  const fields = [
-    { key: 'current', label: 'Current password', autoComplete: 'current-password' },
-    { key: 'next', label: 'New password', autoComplete: 'new-password' },
-    { key: 'confirm', label: 'Confirm new password', autoComplete: 'new-password' },
-  ] as const
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Password and security</CardTitle>
-        <CardDescription>Keep your account secure.</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-6">
-        <form onSubmit={save} noValidate className="flex flex-col gap-6">
-          <FieldGroup className="grid gap-4 sm:grid-cols-3">
-            {fields.map((f) => (
-              <Field key={f.key} data-invalid={!!errors[f.key] || undefined}>
-                <FieldLabel htmlFor={`password-${f.key}`}>{f.label}</FieldLabel>
-                <Input
-                  id={`password-${f.key}`}
-                  type="password"
-                  autoComplete={f.autoComplete}
-                  value={values[f.key]}
-                  onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-                  aria-invalid={!!errors[f.key]}
-                />
-                <FieldError>{errors[f.key]}</FieldError>
-              </Field>
-            ))}
-          </FieldGroup>
-          <Button type="submit" className="self-end" disabled={saving}>
-            {saving && <Loader2 className="animate-spin" />}
-            Update password
-          </Button>
-        </form>
-        <Separator />
-        <Field orientation="horizontal">
-          <FieldContent>
-            <FieldLabel htmlFor="settings-2fa">Two-factor authentication</FieldLabel>
-            <FieldDescription>Require a code from an authenticator app when signing in.</FieldDescription>
-          </FieldContent>
-          <Switch
-            id="settings-2fa"
-            checked={twoFactor}
-            onCheckedChange={(checked) => {
-              setTwoFactor(checked)
-              toast.success(checked ? 'Two-factor authentication enabled' : 'Two-factor authentication disabled')
-            }}
-          />
-        </Field>
-      </CardContent>
-    </Card>
-  )
-}
-
-function NotificationsSection() {
-  const [prefs, setPrefs] = useState<Record<PrefId, boolean>>({ followups: true, interviews: true, weekly: false, product: false })
 
   return (
     <Card>
@@ -194,14 +145,7 @@ function NotificationsSection() {
                 <FieldLabel htmlFor={`pref-${pref.id}`}>{pref.label}</FieldLabel>
                 <FieldDescription>{pref.description}</FieldDescription>
               </FieldContent>
-              <Switch
-                id={`pref-${pref.id}`}
-                checked={prefs[pref.id]}
-                onCheckedChange={(checked) => {
-                  setPrefs((p) => ({ ...p, [pref.id]: checked }))
-                  toast.success(`${pref.label} ${checked ? 'on' : 'off'}`)
-                }}
-              />
+              <Switch id={`pref-${pref.id}`} checked={values[pref.id]} onCheckedChange={(checked) => toggle(pref.id, checked)} />
             </Field>
           ))}
         </FieldGroup>
@@ -210,9 +154,48 @@ function NotificationsSection() {
   )
 }
 
+function AppearanceSection() {
+  const { theme, setTheme } = useTheme()
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Appearance</CardTitle>
+        <CardDescription>Choose how ApplyFlow looks to you.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Field>
+          <FieldLabel htmlFor="settings-theme">Theme</FieldLabel>
+          <Select items={THEME_OPTIONS} value={theme ?? 'system'} onValueChange={(v) => v && setTheme(v as string)}>
+            <SelectTrigger id="settings-theme" className="w-full sm:max-w-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {THEME_OPTIONS.map((t) => (
+                <SelectItem key={t.value} value={t.value}>
+                  {t.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+      </CardContent>
+    </Card>
+  )
+}
+
 function SignOutSection() {
   const router = useRouter()
   const [open, setOpen] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+
+  async function signOut() {
+    setSigningOut(true)
+    const supabase = createClient()
+    await supabase.auth.signOut()
+    toast.success('Signed out')
+    router.replace('/login')
+  }
 
   return (
     <Card>
@@ -233,12 +216,7 @@ function SignOutSection() {
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => {
-                  toast.success('Signed out')
-                  router.push('/login')
-                }}
-              >
+              <AlertDialogAction disabled={signingOut} onClick={signOut}>
                 Sign out
               </AlertDialogAction>
             </AlertDialogFooter>
@@ -250,12 +228,44 @@ function SignOutSection() {
 }
 
 export function SettingsView() {
+  const profileQuery = useProfile()
+  const user = useAuthUser()
+
+  if (profileQuery.isLoading) {
+    return (
+      <PageContainer className="max-w-4xl">
+        <PageHeader title="Settings" description="Manage your account, security and notifications." />
+        <Skeleton className="h-96 w-full" />
+      </PageContainer>
+    )
+  }
+
+  if (profileQuery.isError) {
+    return (
+      <PageContainer className="max-w-4xl">
+        <PageHeader title="Settings" description="Manage your account, security and notifications." />
+        <Empty className="rounded-xl border bg-card py-16">
+          <EmptyHeader>
+            <EmptyTitle>Could not load settings</EmptyTitle>
+            <EmptyDescription>Something went wrong while fetching your account.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button variant="outline" onClick={() => profileQuery.refetch()}>
+              Retry
+            </Button>
+          </EmptyContent>
+        </Empty>
+      </PageContainer>
+    )
+  }
+
+  const data = profileQuery.data
   return (
     <PageContainer className="max-w-4xl">
       <PageHeader title="Settings" description="Manage your account, security and notifications." />
-      <AccountSection />
-      <SecuritySection />
-      <NotificationsSection />
+      <AccountSection timezone={data?.timezone ?? null} email={user?.email ?? ''} />
+      <AppearanceSection />
+      <NotificationsSection prefs={data?.notificationPreferences ?? {}} />
       <SignOutSection />
     </PageContainer>
   )

@@ -8,6 +8,7 @@ import { Separator } from '@/components/ui/separator'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { NotificationsMenu } from './notifications-menu'
 import { UserMenu } from './user-menu'
+import { ThemeToggle } from '@/components/theme-toggle'
 
 export function TopBar() {
   const router = useRouter()
@@ -40,6 +41,7 @@ export function TopBar() {
         />
       </form>
       <div className="ml-auto flex items-center gap-1">
+        <ThemeToggle />
         <NotificationsMenu />
         <UserMenu />
       </div>

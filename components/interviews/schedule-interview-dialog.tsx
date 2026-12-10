@@ -11,7 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea'
 import { INTERVIEW_TYPES } from '@/lib/constants'
 import { daysFromToday, formatDate, formatTime } from '@/lib/dates'
-import { useAppStore } from '@/lib/store'
+import { useApplications } from '@/lib/queries/applications'
+import { useCreateInterview } from '@/lib/queries/mutations'
 import type { InterviewType } from '@/lib/types'
 
 const DURATIONS = [15, 30, 45, 60, 90, 120].map((m) => ({ value: String(m), label: `${m} minutes` }))
@@ -59,7 +60,9 @@ function ScheduleInterviewForm({
   defaultApplicationId?: string
   onDone: () => void
 }) {
-  const { applications, addInterview } = useAppStore()
+  const applicationsQuery = useApplications()
+  const createInterview = useCreateInterview()
+  const applications = applicationsQuery.data ?? []
   const activeApps = applications.filter((a) => a.status !== 'rejected' || a.id === defaultApplicationId)
   const appItems = activeApps.map((a) => ({ value: a.id, label: `${a.company} · ${a.title}` }))
 
@@ -93,22 +96,26 @@ function ScheduleInterviewForm({
       return
     }
     setSubmitting(true)
-    await new Promise((r) => setTimeout(r, 400))
-    addInterview({
-      applicationId: values.applicationId,
-      date: values.date,
-      time: values.time,
-      durationMinutes: Number(values.durationMinutes),
-      type: values.type,
-      interviewer: values.interviewer.trim(),
-      prepNotes: values.prepNotes.trim(),
-    })
-    const app = applications.find((a) => a.id === values.applicationId)
-    toast.success('Interview scheduled', {
-      description: `${app?.company ?? 'Interview'} · ${formatDate(values.date, 'EEE d MMM')} at ${formatTime(values.time)}`,
-    })
-    setSubmitting(false)
-    onDone()
+    try {
+      await createInterview.mutateAsync({
+        applicationId: values.applicationId,
+        date: values.date,
+        time: values.time,
+        durationMinutes: Number(values.durationMinutes),
+        type: values.type,
+        interviewer: values.interviewer.trim(),
+        prepNotes: values.prepNotes.trim(),
+      })
+      const app = applications.find((a) => a.id === values.applicationId)
+      toast.success('Interview scheduled', {
+        description: `${app?.company ?? 'Interview'} · ${formatDate(values.date, 'EEE d MMM')} at ${formatTime(values.time)}`,
+      })
+      onDone()
+    } catch (error) {
+      toast.error('Could not schedule interview', { description: (error as Error).message })
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (

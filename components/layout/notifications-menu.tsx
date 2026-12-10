@@ -12,12 +12,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useAppStore } from '@/lib/store'
+import { useMarkAllNotificationsRead, useMarkNotificationRead } from '@/lib/queries/mutations'
+import { useNotifications } from '@/lib/queries/notifications'
 import { cn } from '@/lib/utils'
 
 export function NotificationsMenu() {
   const router = useRouter()
-  const { notifications, markNotificationRead, markAllNotificationsRead } = useAppStore()
+  const notificationsQuery = useNotifications()
+  const markRead = useMarkNotificationRead()
+  const markAllRead = useMarkAllNotificationsRead()
+  const notifications = notificationsQuery.data ?? []
   const unread = notifications.filter((n) => !n.read).length
 
   return (
@@ -48,31 +52,35 @@ export function NotificationsMenu() {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          {notifications.map((n) => (
-            <DropdownMenuItem
-              key={n.id}
-              className="items-start gap-3 py-2"
-              onClick={() => {
-                markNotificationRead(n.id)
-                router.push(n.href)
-              }}
-            >
-              <span
-                aria-hidden="true"
-                className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-primary')}
-              />
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className={cn('text-sm', n.read ? 'text-muted-foreground' : 'font-medium text-foreground')}>
-                  {n.title}
+          {notifications.length === 0 ? (
+            <p className="px-3 py-6 text-center text-sm text-muted-foreground">No notifications yet.</p>
+          ) : (
+            notifications.map((n) => (
+              <DropdownMenuItem
+                key={n.id}
+                className="items-start gap-3 py-2"
+                onClick={() => {
+                  if (!n.read) markRead.mutate(n.id)
+                  router.push(n.href)
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-primary')}
+                />
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className={cn('text-sm', n.read ? 'text-muted-foreground' : 'font-medium text-foreground')}>
+                    {n.title}
+                  </span>
+                  <span className="text-xs whitespace-normal text-muted-foreground">{n.description}</span>
                 </span>
-                <span className="text-xs whitespace-normal text-muted-foreground">{n.description}</span>
-              </span>
-              {!n.read && <span className="sr-only">(unread)</span>}
-            </DropdownMenuItem>
-          ))}
+                {!n.read && <span className="sr-only">(unread)</span>}
+              </DropdownMenuItem>
+            ))
+          )}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={unread === 0} onClick={markAllNotificationsRead}>
+        <DropdownMenuItem disabled={unread === 0} onClick={() => markAllRead.mutate()}>
           <CheckCheck />
           Mark all as read
         </DropdownMenuItem>

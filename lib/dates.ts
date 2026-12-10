@@ -1,13 +1,16 @@
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 
 /**
- * Mock data is anchored to a fixed "today" so server and client renders agree
- * and the sample dataset always looks current.
+ * Actual local date (yyyy-MM-dd) for the current day. Replaces the fixed
+ * mock "TODAY" anchor so follow-ups and interview ordering always reflect the
+ * real calendar.
  */
-export const TODAY = '2026-12-08'
+export function todayIso(): string {
+  return format(new Date(), 'yyyy-MM-dd')
+}
 
 export function daysFromToday(offset: number): string {
-  return format(addDays(parseISO(TODAY), offset), 'yyyy-MM-dd')
+  return format(addDays(new Date(), offset), 'yyyy-MM-dd')
 }
 
 export function formatDate(date: string | null | undefined, pattern = 'd MMM yyyy'): string {
@@ -22,7 +25,7 @@ export function formatTime(time: string): string {
 }
 
 export function daysUntil(date: string): number {
-  return differenceInCalendarDays(parseISO(date), parseISO(TODAY))
+  return differenceInCalendarDays(parseISO(date), parseISO(todayIso()))
 }
 
 export function relativeDayLabel(date: string): string {

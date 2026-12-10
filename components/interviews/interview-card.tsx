@@ -6,7 +6,8 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { INTERVIEW_TYPE_LABEL } from '@/lib/constants'
 import { formatDate, formatTime, relativeDayLabel } from '@/lib/dates'
-import { useAppStore } from '@/lib/store'
+import { useApplications } from '@/lib/queries/applications'
+import { useDeleteInterview } from '@/lib/queries/mutations'
 import type { Interview } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -25,8 +26,9 @@ export function InterviewDateTile({ date, muted = false }: { date: string; muted
 }
 
 export function InterviewCard({ interview, past = false }: { interview: Interview; past?: boolean }) {
-  const { getApplication, deleteInterview } = useAppStore()
-  const app = getApplication(interview.applicationId)
+  const applicationsQuery = useApplications()
+  const deleteInterview = useDeleteInterview()
+  const app = (applicationsQuery.data ?? []).find((a) => a.id === interview.applicationId)
 
   return (
     <article className="flex flex-col gap-4 rounded-xl border bg-card p-4 sm:flex-row sm:p-5">
@@ -80,8 +82,10 @@ export function InterviewCard({ interview, past = false }: { interview: Intervie
             size="sm"
             className="text-muted-foreground"
             onClick={() => {
-              deleteInterview(interview.id)
-              toast.success('Interview cancelled', { description: app ? `${app.company} · ${app.title}` : undefined })
+              deleteInterview.mutate(interview.id, {
+                onSuccess: () => toast.success('Interview cancelled', { description: app ? `${app.company} · ${app.title}` : undefined }),
+                onError: (error) => toast.error('Could not cancel interview', { description: error.message }),
+              })
             }}
           >
             <Trash2 />

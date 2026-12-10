@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { AlertCircle, Loader2, RotateCcw, Save, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
@@ -16,7 +16,9 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { PageContainer, PageHeader } from '@/components/layout/page-header'
 import { parseSkills, runMockAnalysis } from '@/lib/mock-analysis'
-import { useAppStore } from '@/lib/store'
+import { useApplications } from '@/lib/queries/applications'
+import { useSaveAnalysis } from '@/lib/queries/mutations'
+import { useProfile } from '@/lib/queries/profile'
 import type { AiAnalysis } from '@/lib/types'
 import { AnalysisResults } from './analysis-results'
 
@@ -25,17 +27,34 @@ const MIN_DESCRIPTION = 80
 
 export function AiAnalysisView() {
   const searchParams = useSearchParams()
-  const { applications, profile, getApplication, saveAnalysis } = useAppStore()
-  const linked = getApplication(searchParams.get('applicationId') ?? '')
+  const applicationId = searchParams.get('applicationId') ?? ''
+  const applicationsQuery = useApplications()
+  const profileQuery = useProfile()
+  const saveAnalysis = useSaveAnalysis()
+  const applications = applicationsQuery.data ?? []
+  const linked = applications.find((a) => a.id === applicationId)
 
-  const [jobTitle, setJobTitle] = useState(linked?.title ?? '')
-  const [description, setDescription] = useState(linked?.description ?? '')
-  const [skills, setSkills] = useState(profile.skills.join(', '))
+  const [jobTitle, setJobTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [skills, setSkills] = useState('')
   const [simulateFailure, setSimulateFailure] = useState(false)
   const [errors, setErrors] = useState<{ jobTitle?: string; description?: string; skills?: string }>({})
   const [status, setStatus] = useState<Status>('idle')
   const [result, setResult] = useState<AiAnalysis | null>(null)
-  const [targetAppId, setTargetAppId] = useState<string>(linked?.id ?? '')
+  const [targetAppId, setTargetAppId] = useState<string>('')
+
+  useEffect(() => {
+    if (!linked) return
+    setJobTitle((v) => v || linked.title)
+    setDescription((v) => v || linked.description)
+    setTargetAppId((v) => v || linked.id)
+  }, [linked])
+
+  useEffect(() => {
+    if (skills) return
+    const profile = profileQuery.data?.profile
+    if (profile) setSkills(profile.skills.join(', '))
+  }, [profileQuery.data, skills])
 
   const appItems = applications.map((a) => ({ value: a.id, label: `${a.company} · ${a.title}` }))
 
@@ -66,9 +85,23 @@ export function AiAnalysisView() {
 
   function handleSave() {
     if (!result || !targetAppId) return
-    saveAnalysis(targetAppId, result)
-    const app = getApplication(targetAppId)
-    toast.success('Analysis saved to application', { description: app ? `${app.company} · ${app.title}` : undefined })
+    const app = applications.find((a) => a.id === targetAppId)
+    saveAnalysis.mutate(
+      {
+        applicationId: targetAppId,
+        jobTitle: result.jobTitle,
+        company: app?.company ?? '',
+        jobDescription: description,
+        analysis: result,
+      },
+      {
+        onSuccess: () =>
+          toast.success('Analysis saved to application', {
+            description: app ? `${app.company} · ${app.title}` : undefined,
+          }),
+        onError: (error) => toast.error('Could not save analysis', { description: error.message }),
+      },
+    )
   }
 
   return (
@@ -200,8 +233,8 @@ export function AiAnalysisView() {
                     ))}
                   </SelectContent>
                 </Select>
-                <Button onClick={handleSave} disabled={!targetAppId}>
-                  <Save />
+                <Button onClick={handleSave} disabled={!targetAppId || saveAnalysis.isPending}>
+                  {saveAnalysis.isPending && <Loader2 className="animate-spin" />}
                   Save analysis
                 </Button>
               </div>

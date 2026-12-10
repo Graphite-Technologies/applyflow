@@ -1,8 +1,9 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { LogOut, Settings, UserRound } from 'lucide-react'
+import { Loader2, LogOut, Settings, UserRound } from 'lucide-react'
 import { toast } from 'sonner'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -15,7 +16,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useAppStore } from '@/lib/store'
+import { useAuthUser } from '@/components/auth/auth-provider'
+import { createClient } from '@/lib/supabase/client'
 
 export function initials(name: string) {
   return name
@@ -28,7 +30,19 @@ export function initials(name: string) {
 
 export function UserMenu() {
   const router = useRouter()
-  const { profile } = useAppStore()
+  const authUser = useAuthUser()
+  const [signingOut, setSigningOut] = useState(false)
+
+  const fullName = authUser?.fullName || 'Your name'
+  const email = authUser?.email ?? ''
+
+  async function signOut() {
+    setSigningOut(true)
+    const supabase = createClient()
+    await supabase.auth.signOut()
+    toast.success('Signed out', { description: 'See you soon.' })
+    router.replace('/login')
+  }
 
   return (
     <DropdownMenu>
@@ -39,16 +53,16 @@ export function UserMenu() {
       >
         <Avatar className="size-7">
           <AvatarFallback className="bg-secondary text-xs font-medium text-secondary-foreground">
-            {initials(profile.fullName)}
+            {initials(fullName)}
           </AvatarFallback>
         </Avatar>
-        <span className="hidden text-sm font-medium md:inline">{profile.fullName.split(' ')[0]}</span>
+        <span className="hidden text-sm font-medium md:inline">{fullName.split(' ')[0]}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="flex flex-col gap-0.5 py-2">
-            <span className="text-sm font-medium text-foreground">{profile.fullName}</span>
-            <span className="truncate text-xs font-normal text-muted-foreground">{profile.email}</span>
+            <span className="text-sm font-medium text-foreground">{fullName}</span>
+            <span className="truncate text-xs font-normal text-muted-foreground">{email}</span>
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
@@ -63,14 +77,8 @@ export function UserMenu() {
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          variant="destructive"
-          onClick={() => {
-            toast.success('Signed out', { description: 'See you soon.' })
-            router.push('/login')
-          }}
-        >
-          <LogOut />
+        <DropdownMenuItem variant="destructive" disabled={signingOut} onClick={signOut}>
+          {signingOut ? <Loader2 className="animate-spin" /> : <LogOut />}
           Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>

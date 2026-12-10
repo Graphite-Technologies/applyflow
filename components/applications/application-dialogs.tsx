@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { useAppStore } from '@/lib/store'
+import { useCreateApplication, useDeleteApplication, useUpdateApplication } from '@/lib/queries/mutations'
 import type { Application } from '@/lib/types'
 import { ApplicationForm } from './application-form'
 
@@ -25,7 +25,7 @@ export function AddApplicationDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const router = useRouter()
-  const { addApplication } = useAppStore()
+  const createApplication = useCreateApplication()
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -40,13 +40,17 @@ export function AddApplicationDialog({
             idPrefix="add"
             submitLabel="Add application"
             onCancel={() => onOpenChange(false)}
-            onSubmit={(values) => {
-              const app = addApplication(values)
-              onOpenChange(false)
-              toast.success('Application added', {
-                description: `${app.company} · ${app.title}`,
-                action: { label: 'View', onClick: () => router.push(`/dashboard/applications/${app.id}`) },
-              })
+            onSubmit={async (values) => {
+              try {
+                const app = await createApplication.mutateAsync(values)
+                onOpenChange(false)
+                toast.success('Application added', {
+                  description: `${app.company} · ${app.title}`,
+                  action: { label: 'View', onClick: () => router.push(`/dashboard/applications/${app.id}`) },
+                })
+              } catch (error) {
+                toast.error('Could not add application', { description: (error as Error).message })
+              }
             }}
           />
         )}
@@ -64,7 +68,7 @@ export function EditApplicationDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const { updateApplication } = useAppStore()
+  const updateApplication = useUpdateApplication()
   const { company, title, location, workArrangement, status, jobUrl, appliedDate, followUpDate, salary, description } =
     application
 
@@ -84,10 +88,14 @@ export function EditApplicationDialog({
             submitLabel="Save changes"
             initialValues={{ company, title, location, workArrangement, status, jobUrl, appliedDate, followUpDate, salary, description }}
             onCancel={() => onOpenChange(false)}
-            onSubmit={(values) => {
-              updateApplication(application.id, values)
-              onOpenChange(false)
-              toast.success('Application updated', { description: `${values.company} · ${values.title}` })
+            onSubmit={async (values) => {
+              try {
+                await updateApplication.mutateAsync({ id: application.id, input: values })
+                onOpenChange(false)
+                toast.success('Application updated', { description: `${values.company} · ${values.title}` })
+              } catch (error) {
+                toast.error('Could not update application', { description: (error as Error).message })
+              }
             }}
           />
         )}
@@ -107,7 +115,7 @@ export function DeleteApplicationDialog({
   onOpenChange: (open: boolean) => void
   onDeleted?: () => void
 }) {
-  const { deleteApplication } = useAppStore()
+  const deleteApplication = useDeleteApplication()
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -123,11 +131,16 @@ export function DeleteApplicationDialog({
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <Button
             variant="destructive"
+            disabled={deleteApplication.isPending}
             onClick={() => {
-              onOpenChange(false)
-              onDeleted?.()
-              deleteApplication(application.id)
-              toast.success('Application deleted', { description: `${application.company} · ${application.title}` })
+              deleteApplication.mutate(application.id, {
+                onSuccess: () => {
+                  onOpenChange(false)
+                  onDeleted?.()
+                  toast.success('Application deleted', { description: `${application.company} · ${application.title}` })
+                },
+                onError: (error) => toast.error('Could not delete application', { description: error.message }),
+              })
             }}
           >
             Delete application

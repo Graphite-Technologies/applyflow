@@ -3,10 +3,10 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useAuthUser } from '@/components/auth/auth-provider'
 import { AddApplicationDialog } from '@/components/applications/application-dialogs'
 import { PageContainer, PageHeader } from '@/components/layout/page-header'
-import { formatDate, TODAY } from '@/lib/dates'
-import { useAppStore } from '@/lib/store'
+import { formatDate, todayIso } from '@/lib/dates'
 import { FollowUpsDue } from './follow-ups-due'
 import { RecentApplications } from './recent-applications'
 import { StatCards } from './stat-cards'
@@ -14,14 +14,15 @@ import { StatusChart } from './status-chart'
 import { UpcomingInterviews } from './upcoming-interviews'
 
 export function DashboardOverview() {
-  const { profile } = useAppStore()
+  const user = useAuthUser()
   const [addOpen, setAddOpen] = useState(false)
+  const firstName = (user?.fullName || 'there').trim().split(' ')[0]
 
   return (
     <PageContainer>
       <PageHeader
-        eyebrow={<p className="text-sm text-muted-foreground">{formatDate(TODAY, 'EEEE, d MMMM')}</p>}
-        title={`Good morning, ${profile.fullName.split(' ')[0]}`}
+        eyebrow={<p className="text-sm text-muted-foreground">{formatDate(todayIso(), 'EEEE, d MMMM')}</p>}
+        title={`Good morning, ${firstName}`}
         description="Here's how your job search is going. Keep follow-ups moving and prepare for what's next."
         actions={
           <Button onClick={() => setAddOpen(true)}>

@@ -20,13 +20,13 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { STATUSES, STATUS_LABEL } from '@/lib/constants'
-import { useAppStore } from '@/lib/store'
+import { useUpdateApplicationStatus } from '@/lib/queries/mutations'
 import type { Application, ApplicationStatus } from '@/lib/types'
 import { ScheduleInterviewDialog } from '@/components/interviews/schedule-interview-dialog'
 import { DeleteApplicationDialog, EditApplicationDialog } from './application-dialogs'
 
 export function ApplicationActionsMenu({ application }: { application: Application }) {
-  const { setStatus } = useAppStore()
+  const updateStatus = useUpdateApplicationStatus()
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [scheduleOpen, setScheduleOpen] = useState(false)
@@ -69,10 +69,16 @@ export function ApplicationActionsMenu({ application }: { application: Applicati
                     onValueChange={(value) => {
                       const next = value as ApplicationStatus
                       if (next === application.status) return
-                      setStatus(application.id, next)
-                      toast.success(`Moved to ${STATUS_LABEL[next]}`, {
-                        description: `${application.company} · ${application.title}`,
-                      })
+                      updateStatus.mutate(
+                        { id: application.id, status: next },
+                        {
+                          onSuccess: () =>
+                            toast.success(`Moved to ${STATUS_LABEL[next]}`, {
+                              description: `${application.company} · ${application.title}`,
+                            }),
+                          onError: (error) => toast.error('Could not update status', { description: error.message }),
+                        },
+                      )
                     }}
                   >
                     {STATUSES.map((s) => (

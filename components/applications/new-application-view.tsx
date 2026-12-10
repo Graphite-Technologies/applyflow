@@ -7,12 +7,12 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { PageContainer, PageHeader } from '@/components/layout/page-header'
-import { useAppStore } from '@/lib/store'
+import { useCreateApplication } from '@/lib/queries/mutations'
 import { ApplicationForm } from './application-form'
 
 export function NewApplicationView() {
   const router = useRouter()
-  const { addApplication } = useAppStore()
+  const createApplication = useCreateApplication()
 
   return (
     <PageContainer className="max-w-4xl">
@@ -32,10 +32,14 @@ export function NewApplicationView() {
             idPrefix="new"
             submitLabel="Save application"
             onCancel={() => router.push('/dashboard/applications')}
-            onSubmit={(values) => {
-              const app = addApplication(values)
-              toast.success('Application added', { description: `${app.company} · ${app.title}` })
-              router.push(`/dashboard/applications/${app.id}`)
+            onSubmit={async (values) => {
+              try {
+                const app = await createApplication.mutateAsync(values)
+                toast.success('Application added', { description: `${app.company} · ${app.title}` })
+                router.push(`/dashboard/applications/${app.id}`)
+              } catch (error) {
+                toast.error('Could not add application', { description: (error as Error).message })
+              }
             }}
           />
         </CardContent>

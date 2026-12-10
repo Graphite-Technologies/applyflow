@@ -10,19 +10,6 @@ export interface Note {
   createdAt: string
 }
 
-export interface AiAnalysis {
-  jobTitle: string
-  summary: string
-  requiredSkills: string[]
-  preferredSkills: string[]
-  matchingSkills: string[]
-  skillGaps: string[]
-  interviewTopics: string[]
-  recommendations: string[]
-  matchScore: number
-  analysedAt: string
-}
-
 export interface Application {
   id: string
   company: string
@@ -35,8 +22,6 @@ export interface Application {
   followUpDate: string | null
   salary: string
   description: string
-  notes: Note[]
-  analysis: AiAnalysis | null
   createdAt: string
 }
 
@@ -83,4 +68,17 @@ export interface Notification {
   description: string
   href: string
   read: boolean
+}
+
+export interface AiAnalysis {
+  jobTitle: string
+  summary: string
+  requiredSkills: string[]
+  preferredSkills: string[]
+  matchingSkills: string[]
+  skillGaps: string[]
+  interviewTopics: string[]
+  recommendations: string[]
+  matchScore: number
+  analysedAt: string
 }

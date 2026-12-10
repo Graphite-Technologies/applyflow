@@ -1,20 +1,23 @@
 'use client'
 
 import { useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { Loader2, Plus, Trash2 } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
-import { useAppStore } from '@/lib/store'
+import { useCreateNote, useDeleteNote } from '@/lib/queries/mutations'
+import { useNotes } from '@/lib/queries/notes'
 import type { Application } from '@/lib/types'
 
 export function NotesTimeline({ application }: { application: Application }) {
-  const { addNote, deleteNote } = useAppStore()
+  const notesQuery = useNotes(application.id)
+  const createNote = useCreateNote()
+  const deleteNote = useDeleteNote(application.id)
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
-  const notes = [...application.notes].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const notes = notesQuery.data ?? []
 
   function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -23,10 +26,17 @@ export function NotesTimeline({ application }: { application: Application }) {
       setError('Write a note before adding it.')
       return
     }
-    addNote(application.id, content)
-    setDraft('')
-    setError('')
-    toast.success('Note added')
+    createNote.mutate(
+      { applicationId: application.id, content },
+      {
+        onSuccess: () => {
+          setDraft('')
+          setError('')
+          toast.success('Note added')
+        },
+        onError: (err) => toast.error('Could not add note', { description: err.message }),
+      },
+    )
   }
 
   return (
@@ -51,13 +61,21 @@ export function NotesTimeline({ application }: { application: Application }) {
           />
           <FieldError>{error}</FieldError>
         </Field>
-        <Button type="submit" size="sm" className="self-end">
-          <Plus />
+        <Button type="submit" size="sm" className="self-end" disabled={createNote.isPending}>
+          {createNote.isPending && <Loader2 className="animate-spin" />}
           Add note
         </Button>
       </form>
 
-      {notes.length === 0 ? (
+      {notesQuery.isLoading ? (
+        <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+          Loading notes…
+        </p>
+      ) : notesQuery.isError ? (
+        <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-destructive">
+          Could not load notes. Please refresh.
+        </p>
+      ) : notes.length === 0 ? (
         <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
           No notes yet. Log recruiter calls, impressions and next steps here.
         </p>
@@ -75,8 +93,10 @@ export function NotesTimeline({ application }: { application: Application }) {
                   size="icon-xs"
                   aria-label="Delete note"
                   onClick={() => {
-                    deleteNote(application.id, note.id)
-                    toast.success('Note deleted')
+                    deleteNote.mutate(note.id, {
+                      onSuccess: () => toast.success('Note deleted'),
+                      onError: (err) => toast.error('Could not delete note', { description: err.message }),
+                    })
                   }}
                 >
                   <Trash2 />

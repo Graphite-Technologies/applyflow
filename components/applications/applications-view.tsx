@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { ChevronLeft, ChevronRight, Plus, Search, SearchX, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Loader2, Plus, Search, SearchX, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { PageContainer, PageHeader } from '@/components/layout/page-header'
 import { STATUSES, WORK_ARRANGEMENTS, WORK_ARRANGEMENT_LABEL } from '@/lib/constants'
 import { daysUntil, formatDate } from '@/lib/dates'
-import { useAppStore } from '@/lib/store'
+import { useApplications } from '@/lib/queries/applications'
 import type { Application } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { ApplicationActionsMenu } from './application-actions-menu'
@@ -47,7 +47,8 @@ function sortApps(apps: Application[], sort: string) {
 
 export function ApplicationsView() {
   const searchParams = useSearchParams()
-  const { applications } = useAppStore()
+  const applicationsQuery = useApplications()
+  const applications = applicationsQuery.data ?? []
   const [query, setQuery] = useState(searchParams.get('q') ?? '')
   const [status, setStatus] = useState('all')
   const [arrangement, setArrangement] = useState('all')
@@ -143,109 +144,133 @@ export function ApplicationsView() {
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground" aria-live="polite">
-        <p>
-          {filtered.length} {filtered.length === 1 ? 'application' : 'applications'}
-          {hasFilters && ` matching filters`}
-        </p>
-        {hasFilters && (
-          <Button variant="ghost" size="sm" onClick={resetFilters}>
-            <X />
-            Clear filters
-          </Button>
-        )}
-      </div>
-
-      {filtered.length === 0 ? (
+      {applicationsQuery.isLoading ? (
+        <div className="flex items-center justify-center gap-2 rounded-xl border bg-card py-16 text-sm text-muted-foreground">
+          <Loader2 className="animate-spin" />
+          Loading applications…
+        </div>
+      ) : applicationsQuery.isError ? (
         <Empty className="rounded-xl border bg-card py-16">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <SearchX />
             </EmptyMedia>
-            <EmptyTitle>{applications.length === 0 ? 'No applications yet' : 'No applications match'}</EmptyTitle>
-            <EmptyDescription>
-              {applications.length === 0
-                ? 'Add the first role you are interested in to start tracking your search.'
-                : 'Try a different search term or clear the filters to see everything.'}
-            </EmptyDescription>
+            <EmptyTitle>Could not load applications</EmptyTitle>
+            <EmptyDescription>Something went wrong while fetching your data.</EmptyDescription>
           </EmptyHeader>
-          <EmptyContent className="flex-row justify-center gap-2">
-            {hasFilters && (
-              <Button variant="outline" onClick={resetFilters}>
-                Clear filters
-              </Button>
-            )}
-            <Button onClick={() => setAddOpen(true)}>
-              <Plus />
-              Add application
+          <EmptyContent>
+            <Button variant="outline" onClick={() => applicationsQuery.refetch()}>
+              Retry
             </Button>
           </EmptyContent>
         </Empty>
       ) : (
-        <div className="overflow-hidden rounded-xl border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-muted/40 hover:bg-muted/40">
-                <TableHead className="pl-4">Company</TableHead>
-                <TableHead className="hidden md:table-cell">Job title</TableHead>
-                <TableHead className="hidden lg:table-cell">Location</TableHead>
-                <TableHead className="hidden sm:table-cell">Date applied</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="hidden xl:table-cell">Follow-up</TableHead>
-                <TableHead className="w-12 pr-4">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {visible.map((app) => {
-                const followUpSoon = app.followUpDate && daysUntil(app.followUpDate) <= 0
-                return (
-                  <TableRow key={app.id}>
-                    <TableCell className="max-w-48 pl-4">
-                      <Link href={`/dashboard/applications/${app.id}`} className="block truncate font-medium text-foreground hover:underline">
-                        {app.company}
-                      </Link>
-                      <p className="truncate text-xs text-muted-foreground md:hidden">{app.title}</p>
-                    </TableCell>
-                    <TableCell className="hidden max-w-64 truncate text-foreground md:table-cell">{app.title}</TableCell>
-                    <TableCell className="hidden text-muted-foreground lg:table-cell">
-                      <span className="block max-w-48 truncate">{app.location || '—'}</span>
-                      <span className="text-xs">{WORK_ARRANGEMENT_LABEL[app.workArrangement]}</span>
-                    </TableCell>
-                    <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">{formatDate(app.appliedDate)}</TableCell>
-                    <TableCell>
-                      <StatusSelect application={app} size="sm" className="w-32" />
-                    </TableCell>
-                    <TableCell className={cn('hidden tabular-nums xl:table-cell', followUpSoon ? 'font-medium text-destructive' : 'text-muted-foreground')}>
-                      {formatDate(app.followUpDate)}
-                    </TableCell>
-                    <TableCell className="pr-4 text-right">
-                      <ApplicationActionsMenu application={app} />
-                    </TableCell>
+        <>
+          <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground" aria-live="polite">
+            <p>
+              {filtered.length} {filtered.length === 1 ? 'application' : 'applications'}
+              {hasFilters && ` matching filters`}
+            </p>
+            {hasFilters && (
+              <Button variant="ghost" size="sm" onClick={resetFilters}>
+                <X />
+                Clear filters
+              </Button>
+            )}
+          </div>
+
+          {filtered.length === 0 ? (
+            <Empty className="rounded-xl border bg-card py-16">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <SearchX />
+                </EmptyMedia>
+                <EmptyTitle>{applications.length === 0 ? 'No applications yet' : 'No applications match'}</EmptyTitle>
+                <EmptyDescription>
+                  {applications.length === 0
+                    ? 'Add the first role you are interested in to start tracking your search.'
+                    : 'Try a different search term or clear the filters to see everything.'}
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent className="flex-row justify-center gap-2">
+                {hasFilters && (
+                  <Button variant="outline" onClick={resetFilters}>
+                    Clear filters
+                  </Button>
+                )}
+                <Button onClick={() => setAddOpen(true)}>
+                  <Plus />
+                  Add application
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : (
+            <div className="overflow-hidden rounded-xl border bg-card">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/40 hover:bg-muted/40">
+                    <TableHead className="pl-4">Company</TableHead>
+                    <TableHead className="hidden md:table-cell">Job title</TableHead>
+                    <TableHead className="hidden lg:table-cell">Location</TableHead>
+                    <TableHead className="hidden sm:table-cell">Date applied</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="hidden lg:table-cell">Follow-up</TableHead>
+                    <TableHead className="w-12 pr-4">
+                      <span className="sr-only">Actions</span>
+                    </TableHead>
                   </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
-          {pageCount > 1 && (
-            <nav aria-label="Pagination" className="flex items-center justify-between gap-2 border-t px-4 py-3">
-              <p className="text-sm text-muted-foreground">
-                Page {currentPage} of {pageCount}
-              </p>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>
-                  <ChevronLeft />
-                  Previous
-                </Button>
-                <Button variant="outline" size="sm" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>
-                  Next
-                  <ChevronRight />
-                </Button>
-              </div>
-            </nav>
+                </TableHeader>
+                <TableBody>
+                  {visible.map((app) => {
+                    const followUpSoon = app.followUpDate && daysUntil(app.followUpDate) <= 0
+                    return (
+                      <TableRow key={app.id}>
+                        <TableCell className="max-w-48 pl-4">
+                          <Link href={`/dashboard/applications/${app.id}`} className="block truncate font-medium text-foreground hover:underline">
+                            {app.company}
+                          </Link>
+                          <p className="truncate text-xs text-muted-foreground md:hidden">{app.title}</p>
+                        </TableCell>
+                        <TableCell className="hidden max-w-64 truncate text-foreground md:table-cell">{app.title}</TableCell>
+                        <TableCell className="hidden text-muted-foreground lg:table-cell">
+                          <span className="block max-w-48 truncate">{app.location || '—'}</span>
+                          <span className="text-xs">{WORK_ARRANGEMENT_LABEL[app.workArrangement]}</span>
+                        </TableCell>
+                        <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">{formatDate(app.appliedDate)}</TableCell>
+                        <TableCell>
+                          <StatusSelect application={app} size="sm" className="w-32" />
+                        </TableCell>
+                        <TableCell className={cn('hidden tabular-nums lg:table-cell', followUpSoon ? 'font-medium text-destructive' : 'text-muted-foreground')}>
+                          {formatDate(app.followUpDate)}
+                        </TableCell>
+                        <TableCell className="pr-4 text-right">
+                          <ApplicationActionsMenu application={app} />
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+              {pageCount > 1 && (
+                <nav aria-label="Pagination" className="flex items-center justify-between gap-2 border-t px-4 py-3">
+                  <p className="text-sm text-muted-foreground">
+                    Page {currentPage} of {pageCount}
+                  </p>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>
+                      <ChevronLeft />
+                      Previous
+                    </Button>
+                    <Button variant="outline" size="sm" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>
+                      Next
+                      <ChevronRight />
+                    </Button>
+                  </div>
+                </nav>
+              )}
+            </div>
           )}
-        </div>
+        </>
       )}
       <AddApplicationDialog open={addOpen} onOpenChange={setAddOpen} />
     </PageContainer>

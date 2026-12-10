@@ -3,7 +3,7 @@
 import { toast } from 'sonner'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { STATUSES, STATUS_LABEL } from '@/lib/constants'
-import { useAppStore } from '@/lib/store'
+import { useUpdateApplicationStatus } from '@/lib/queries/mutations'
 import type { Application, ApplicationStatus } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { StatusDot } from './status-badge'
@@ -17,7 +17,7 @@ export function StatusSelect({
   className?: string
   size?: 'sm' | 'default'
 }) {
-  const { setStatus } = useAppStore()
+  const updateStatus = useUpdateApplicationStatus()
 
   return (
     <Select
@@ -26,10 +26,16 @@ export function StatusSelect({
       onValueChange={(value) => {
         const next = value as ApplicationStatus | null
         if (!next || next === application.status) return
-        setStatus(application.id, next)
-        toast.success(`Moved to ${STATUS_LABEL[next]}`, {
-          description: `${application.company} · ${application.title}`,
-        })
+        updateStatus.mutate(
+          { id: application.id, status: next },
+          {
+            onSuccess: () =>
+              toast.success(`Moved to ${STATUS_LABEL[next]}`, {
+                description: `${application.company} · ${application.title}`,
+              }),
+            onError: (error) => toast.error('Could not update status', { description: error.message }),
+          },
+        )
       }}
     >
       <SelectTrigger

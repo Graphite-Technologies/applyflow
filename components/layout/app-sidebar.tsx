@@ -17,14 +17,14 @@ import {
   SidebarRail,
   useSidebar,
 } from '@/components/ui/sidebar'
-import { useAppStore } from '@/lib/store'
+import { useApplications } from '@/lib/queries/applications'
 import { LogoMark } from './logo'
 import { accountNav, isNavActive, workspaceNav, type NavItem } from './nav-items'
 
 function NavGroup({ label, items }: { label: string; items: NavItem[] }) {
   const pathname = usePathname()
   const { setOpenMobile } = useSidebar()
-  const { applications } = useAppStore()
+  const applicationsQuery = useApplications()
 
   return (
     <SidebarGroup>
@@ -50,7 +50,7 @@ function NavGroup({ label, items }: { label: string; items: NavItem[] }) {
                   <span>{item.title}</span>
                   {item.href === '/dashboard/applications' && (
                     <span className="ml-auto text-xs tabular-nums text-muted-foreground group-data-[collapsible=icon]:hidden">
-                      {applications.length}
+                      {applicationsQuery.data?.length ?? 0}
                     </span>
                   )}
                 </SidebarMenuButton>

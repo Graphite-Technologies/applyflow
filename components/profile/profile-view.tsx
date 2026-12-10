@@ -6,24 +6,73 @@ import { toast } from 'sonner'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { PageContainer, PageHeader } from '@/components/layout/page-header'
 import { initials } from '@/components/layout/user-menu'
+import { useAuthUser } from '@/components/auth/auth-provider'
 import { WORK_ARRANGEMENTS } from '@/lib/constants'
-import { useAppStore } from '@/lib/store'
+import { useProfile } from '@/lib/queries/profile'
+import { useUpdateProfile } from '@/lib/queries/mutations'
 import type { Profile } from '@/lib/types'
 
 const ARRANGEMENT_OPTIONS = [{ value: 'any', label: 'No preference' }, ...WORK_ARRANGEMENTS]
 
+const EMPTY_PROFILE: Profile = {
+  fullName: '',
+  email: '',
+  headline: '',
+  skills: [],
+  summary: '',
+  preferredLocation: '',
+  workArrangement: 'any',
+}
+
 export function ProfileView() {
-  const { profile, updateProfile } = useAppStore()
-  const [values, setValues] = useState<Profile>(profile)
+  const profileQuery = useProfile()
+  const user = useAuthUser()
+
+  if (profileQuery.isLoading) {
+    return (
+      <PageContainer className="max-w-4xl">
+        <PageHeader title="Profile" description="Your candidate profile powers skill matching in the AI Job Analyser." />
+        <Skeleton className="h-96 w-full" />
+      </PageContainer>
+    )
+  }
+
+  if (profileQuery.isError) {
+    return (
+      <PageContainer className="max-w-4xl">
+        <PageHeader title="Profile" description="Your candidate profile powers skill matching in the AI Job Analyser." />
+        <Empty className="rounded-xl border bg-card py-16">
+          <EmptyHeader>
+            <EmptyTitle>Could not load profile</EmptyTitle>
+            <EmptyDescription>Something went wrong while fetching your profile.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button variant="outline" onClick={() => profileQuery.refetch()}>
+              Retry
+            </Button>
+          </EmptyContent>
+        </Empty>
+      </PageContainer>
+    )
+  }
+
+  const profile = profileQuery.data?.profile ?? EMPTY_PROFILE
+  return <ProfileForm profile={profile} email={user?.email ?? profile.email ?? ''} />
+}
+
+function ProfileForm({ profile, email }: { profile: Profile; email: string }) {
+  const updateProfile = useUpdateProfile()
+  const [values, setValues] = useState<Profile>({ ...profile, email })
   const [skillDraft, setSkillDraft] = useState('')
-  const [errors, setErrors] = useState<{ fullName?: string; email?: string }>({})
-  const [saving, setSaving] = useState(false)
+  const [errors, setErrors] = useState<{ fullName?: string }>({})
 
   function set<K extends keyof Profile>(key: K, value: Profile[K]) {
     setValues((prev) => ({ ...prev, [key]: value }))
@@ -38,20 +87,24 @@ export function ProfileView() {
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
-    const next: typeof errors = {}
-    if (!values.fullName.trim()) next.fullName = 'Enter your full name.'
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) next.email = 'Enter a valid email address.'
-    setErrors(next)
-    const first = Object.keys(next)[0]
-    if (first) {
-      document.getElementById(`profile-${first}`)?.focus()
+    if (!values.fullName.trim()) {
+      setErrors({ fullName: 'Enter your full name.' })
       return
     }
-    setSaving(true)
-    await new Promise((r) => setTimeout(r, 500))
-    updateProfile({ ...values, fullName: values.fullName.trim(), email: values.email.trim() })
-    setSaving(false)
-    toast.success('Profile saved', { description: 'Your skills will be used in new AI analyses.' })
+    setErrors({})
+    try {
+      await updateProfile.mutateAsync({
+        fullName: values.fullName.trim(),
+        headline: values.headline,
+        skills: values.skills,
+        summary: values.summary,
+        preferredLocation: values.preferredLocation,
+        workArrangement: values.workArrangement,
+      })
+      toast.success('Profile saved', { description: 'Your skills will be used in new AI analyses.' })
+    } catch (error) {
+      toast.error('Could not save profile', { description: (error as Error).message })
+    }
   }
 
   return (
@@ -81,10 +134,10 @@ export function ProfileView() {
                 <Input id="profile-fullName" autoComplete="name" value={values.fullName} onChange={(e) => set('fullName', e.target.value)} aria-invalid={!!errors.fullName} maxLength={120} />
                 <FieldError>{errors.fullName}</FieldError>
               </Field>
-              <Field data-invalid={!!errors.email || undefined}>
+              <Field>
                 <FieldLabel htmlFor="profile-email">Email</FieldLabel>
-                <Input id="profile-email" type="email" autoComplete="email" value={values.email} onChange={(e) => set('email', e.target.value)} aria-invalid={!!errors.email} />
-                <FieldError>{errors.email}</FieldError>
+                <Input id="profile-email" type="email" value={email} disabled />
+                <FieldDescription>Email is managed by your sign-in account.</FieldDescription>
               </Field>
               <Field className="sm:col-span-2">
                 <FieldLabel htmlFor="profile-headline">Headline</FieldLabel>
@@ -180,11 +233,11 @@ export function ProfileView() {
         </Card>
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" disabled={saving} onClick={() => { setValues(profile); setErrors({}) }}>
+          <Button type="button" variant="outline" disabled={updateProfile.isPending} onClick={() => { setValues({ ...profile, email }); setErrors({}) }}>
             Reset
           </Button>
-          <Button type="submit" disabled={saving}>
-            {saving && <Loader2 className="animate-spin" />}
+          <Button type="submit" disabled={updateProfile.isPending}>
+            {updateProfile.isPending && <Loader2 className="animate-spin" />}
             Save profile
           </Button>
         </div>

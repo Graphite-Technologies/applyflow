@@ -3,8 +3,9 @@
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from 'recharts'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
+import { Skeleton } from '@/components/ui/skeleton'
 import { STATUSES } from '@/lib/constants'
-import { useAppStore } from '@/lib/store'
+import { useApplications } from '@/lib/queries/applications'
 
 const chartConfig = {
   saved: { label: 'Saved', color: 'var(--chart-1)' },
@@ -16,7 +17,8 @@ const chartConfig = {
 } satisfies ChartConfig
 
 export function StatusChart() {
-  const { applications } = useAppStore()
+  const applicationsQuery = useApplications()
+  const applications = applicationsQuery.data ?? []
   const data = STATUSES.map((s) => ({
     status: s.value,
     label: s.label,
@@ -30,19 +32,23 @@ export function StatusChart() {
         <CardDescription>Where every application currently sits in your pipeline.</CardDescription>
       </CardHeader>
       <CardContent>
-        <ChartContainer config={chartConfig} className="aspect-auto h-64 w-full">
-          <BarChart data={data} margin={{ left: -20, right: 8, top: 8 }} accessibilityLayer>
-            <CartesianGrid vertical={false} />
-            <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
-            <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} />
-            <ChartTooltip cursor={{ fill: 'var(--muted)' }} content={<ChartTooltipContent hideIndicator />} />
-            <Bar dataKey="count" radius={6} maxBarSize={56}>
-              {data.map((entry) => (
-                <Cell key={entry.status} fill={`var(--color-${entry.status})`} />
-              ))}
-            </Bar>
-          </BarChart>
-        </ChartContainer>
+        {applicationsQuery.isLoading ? (
+          <Skeleton className="h-64 w-full" />
+        ) : (
+          <ChartContainer config={chartConfig} className="aspect-auto h-64 w-full">
+            <BarChart data={data} margin={{ left: -20, right: 8, top: 8 }} accessibilityLayer>
+              <CartesianGrid vertical={false} />
+              <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
+              <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} />
+              <ChartTooltip cursor={{ fill: 'var(--muted)' }} content={<ChartTooltipContent hideIndicator />} />
+              <Bar dataKey="count" radius={6} maxBarSize={56}>
+                {data.map((entry) => (
+                  <Cell key={entry.status} fill={`var(--color-${entry.status})`} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ChartContainer>
+        )}
         <ul className="sr-only">
           {data.map((d) => (
             <li key={d.status}>

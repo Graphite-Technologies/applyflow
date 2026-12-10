@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { STATUSES, WORK_ARRANGEMENTS } from '@/lib/constants'
-import { TODAY } from '@/lib/dates'
+import { todayIso } from '@/lib/dates'
 import type { ApplicationInput, ApplicationStatus, WorkArrangement } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -19,7 +19,7 @@ export const emptyApplication: ApplicationInput = {
   workArrangement: 'hybrid',
   status: 'applied',
   jobUrl: '',
-  appliedDate: TODAY,
+  appliedDate: todayIso(),
   followUpDate: null,
   salary: '',
   description: '',
@@ -80,18 +80,20 @@ export function ApplicationForm({
       return
     }
     setSubmitting(true)
-    await new Promise((resolve) => setTimeout(resolve, 400))
-    await onSubmit({
-      ...values,
-      company: values.company.trim(),
-      title: values.title.trim(),
-      location: values.location.trim(),
-      jobUrl: values.jobUrl.trim(),
-      salary: values.salary.trim(),
-      appliedDate: values.status === 'saved' ? values.appliedDate || null : values.appliedDate || TODAY,
-      followUpDate: values.followUpDate || null,
-    })
-    setSubmitting(false)
+    try {
+      await onSubmit({
+        ...values,
+        company: values.company.trim(),
+        title: values.title.trim(),
+        location: values.location.trim(),
+        jobUrl: values.jobUrl.trim(),
+        salary: values.salary.trim(),
+        appliedDate: values.status === 'saved' ? values.appliedDate || null : values.appliedDate || todayIso(),
+        followUpDate: values.followUpDate || null,
+      })
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const id = (key: string) => `${idPrefix}-${key}`
