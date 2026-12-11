@@ -2,23 +2,25 @@
 
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { InterviewDateTile } from '@/components/interviews/interview-card'
 import { INTERVIEW_TYPE_LABEL } from '@/lib/constants'
-import { formatTime, relativeDayLabel, todayIso } from '@/lib/dates'
+import { formatTime, relativeDayLabel } from '@/lib/dates'
+import { useToday } from '@/lib/hooks/use-today'
 import { useApplications } from '@/lib/queries/applications'
 import { useInterviews } from '@/lib/queries/interviews'
 
 export function UpcomingInterviews() {
   const interviewsQuery = useInterviews()
   const applicationsQuery = useApplications()
+  const today = useToday()
   const interviews = interviewsQuery.data ?? []
   const applications = applicationsQuery.data ?? []
   const loading = interviewsQuery.isLoading || applicationsQuery.isLoading
   const upcoming = interviews
-    .filter((i) => i.date >= todayIso())
+    .filter((i) => today !== null && i.date >= today)
     .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
     .slice(0, 4)
 
@@ -28,10 +30,10 @@ export function UpcomingInterviews() {
         <CardTitle>Upcoming interviews</CardTitle>
         <CardDescription>Your next conversations.</CardDescription>
         <CardAction>
-          <Button variant="ghost" size="sm" render={<Link href="/dashboard/interviews" />}>
+          <Link href="/dashboard/interviews" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
             All
             <ArrowRight />
-          </Button>
+          </Link>
         </CardAction>
       </CardHeader>
       <CardContent>
@@ -59,7 +61,7 @@ export function UpcomingInterviews() {
                       {INTERVIEW_TYPE_LABEL[interview.type]} · {formatTime(interview.time)}
                     </p>
                   </div>
-                  <span className="shrink-0 text-xs font-medium text-primary">{relativeDayLabel(interview.date)}</span>
+                  <span className="shrink-0 text-xs font-medium text-primary">{relativeDayLabel(interview.date, today)}</span>
                 </li>
               )
             })}

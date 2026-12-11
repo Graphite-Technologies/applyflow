@@ -1,4 +1,5 @@
 import type {
+  AiAnalysis,
   Application,
   ApplicationStatus,
   Interview,
@@ -142,5 +143,42 @@ export function mapNotification(row: NotificationRow): Notification {
     description: row.message ?? '',
     href: row.href ?? '/dashboard',
     read: row.read_at !== null,
+  }
+}
+
+export interface AnalysisRow {
+  job_title: string | null
+  analysis_result: Record<string, unknown> | null
+  created_at: string | null
+}
+
+function asStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((v): v is string => typeof v === 'string' && v.length > 0)
+}
+
+/**
+ * Maps a stored analysis_result into the current display shape, tolerating
+ * legacy records that used `matchingSkills`, `skillGaps`, and `recommendations`.
+ * The database `created_at` value is used as `analysedAt`. Returns null when the
+ * stored result is missing or has no usable summary.
+ */
+export function normalizeAnalysis(row: AnalysisRow): AiAnalysis | null {
+  const raw = row.analysis_result
+  if (!raw || typeof raw !== 'object') return null
+
+  const summary = typeof raw.summary === 'string' ? raw.summary : ''
+  if (!summary) return null
+
+  return {
+    summary,
+    requiredSkills: asStringArray(raw.requiredSkills),
+    preferredSkills: asStringArray(raw.preferredSkills),
+    candidateMatches: asStringArray(raw.candidateMatches ?? raw.matchingSkills),
+    potentialGaps: asStringArray(raw.potentialGaps ?? raw.skillGaps),
+    interviewTopics: asStringArray(raw.interviewTopics),
+    preparationTips: asStringArray(raw.preparationTips ?? raw.recommendations),
+    jobTitle: row.job_title ?? '',
+    analysedAt: row.created_at ?? '',
   }
 }

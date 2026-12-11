@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
-import type { AiAnalysis } from '@/lib/types'
+import { normalizeAnalysis, type AnalysisRow } from '@/lib/mappers'
 
 export const analysisKeys = {
   byApplication: (applicationId: string) => ['analysis', applicationId] as const,
@@ -15,7 +15,7 @@ export function useAnalysis(applicationId: string) {
       const supabase = createClient()
       const { data, error } = await supabase
         .from('job_analyses')
-        .select('analysis_result, analysed_at')
+        .select('job_title, analysis_result, created_at')
         .eq('application_id', applicationId)
         .order('created_at', { ascending: false })
         .limit(1)
@@ -23,7 +23,7 @@ export function useAnalysis(applicationId: string) {
 
       if (error) throw error
       if (!data) return null
-      return { ...(data.analysis_result as AiAnalysis) }
+      return normalizeAnalysis(data as AnalysisRow)
     },
   })
 }

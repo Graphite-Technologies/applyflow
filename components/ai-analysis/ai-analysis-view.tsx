@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { AlertCircle, Loader2, RotateCcw, Save, Sparkles } from 'lucide-react'
+import { AlertCircle, Loader2, RotateCcw, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -12,14 +12,14 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/c
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { PageContainer, PageHeader } from '@/components/layout/page-header'
-import { parseSkills, runMockAnalysis } from '@/lib/mock-analysis'
+import { nowIso } from '@/lib/dates'
 import { useApplications } from '@/lib/queries/applications'
-import { useSaveAnalysis } from '@/lib/queries/mutations'
+import { useAnalyzeJob, useSaveAnalysis } from '@/lib/queries/mutations'
 import { useProfile } from '@/lib/queries/profile'
-import type { AiAnalysis } from '@/lib/types'
+import type { AiAnalysis, AnalysisResult } from '@/lib/types'
+import { parseSkills } from '@/lib/utils'
 import { AnalysisResults } from './analysis-results'
 
 type Status = 'idle' | 'loading' | 'success' | 'error'
@@ -30,6 +30,7 @@ export function AiAnalysisView() {
   const applicationId = searchParams.get('applicationId') ?? ''
   const applicationsQuery = useApplications()
   const profileQuery = useProfile()
+  const analyzeJob = useAnalyzeJob()
   const saveAnalysis = useSaveAnalysis()
   const applications = applicationsQuery.data ?? []
   const linked = applications.find((a) => a.id === applicationId)
@@ -37,10 +38,10 @@ export function AiAnalysisView() {
   const [jobTitle, setJobTitle] = useState('')
   const [description, setDescription] = useState('')
   const [skills, setSkills] = useState('')
-  const [simulateFailure, setSimulateFailure] = useState(false)
-  const [errors, setErrors] = useState<{ jobTitle?: string; description?: string; skills?: string }>({})
+  const [errors, setErrors] = useState<{ jobTitle?: string; description?: string }>({})
   const [status, setStatus] = useState<Status>('idle')
-  const [result, setResult] = useState<AiAnalysis | null>(null)
+  const [result, setResult] = useState<AnalysisResult | null>(null)
+  const [analysedAt, setAnalysedAt] = useState('')
   const [targetAppId, setTargetAppId] = useState<string>('')
 
   useEffect(() => {
@@ -58,13 +59,17 @@ export function AiAnalysisView() {
 
   const appItems = applications.map((a) => ({ value: a.id, label: `${a.company} · ${a.title}` }))
 
+  const analysis: AiAnalysis | null = useMemo(
+    () => (result ? { ...result, jobTitle: jobTitle.trim(), analysedAt } : null),
+    [result, jobTitle, analysedAt],
+  )
+
   async function analyse(event?: React.FormEvent) {
     event?.preventDefault()
     const next: typeof errors = {}
     if (!jobTitle.trim()) next.jobTitle = 'Enter the job title.'
     if (description.trim().length < MIN_DESCRIPTION)
       next.description = `Paste the full job description (at least ${MIN_DESCRIPTION} characters).`
-    if (parseSkills(skills).length === 0) next.skills = 'Add at least one skill, separated by commas.'
     setErrors(next)
     const first = Object.keys(next)[0]
     if (first) {
@@ -74,13 +79,18 @@ export function AiAnalysisView() {
 
     setStatus('loading')
     setResult(null)
-    await new Promise((r) => setTimeout(r, 1400))
-    if (simulateFailure) {
+    try {
+      const data = await analyzeJob.mutateAsync({
+        jobTitle: jobTitle.trim(),
+        description,
+        candidateSkills: parseSkills(skills),
+      })
+      setResult(data)
+      setAnalysedAt(nowIso())
+      setStatus('success')
+    } catch {
       setStatus('error')
-      return
     }
-    setResult(runMockAnalysis(jobTitle, description, parseSkills(skills)))
-    setStatus('success')
   }
 
   function handleSave() {
@@ -89,7 +99,7 @@ export function AiAnalysisView() {
     saveAnalysis.mutate(
       {
         applicationId: targetAppId,
-        jobTitle: result.jobTitle,
+        jobTitle: jobTitle.trim(),
         company: app?.company ?? '',
         jobDescription: description,
         analysis: result,
@@ -146,7 +156,7 @@ export function AiAnalysisView() {
                   <FieldDescription>{description.trim().length} characters</FieldDescription>
                   <FieldError>{errors.description}</FieldError>
                 </Field>
-                <Field data-invalid={!!errors.skills || undefined}>
+                <Field>
                   <FieldLabel htmlFor="analysis-skills">Your skills</FieldLabel>
                   <Textarea
                     id="analysis-skills"
@@ -154,16 +164,8 @@ export function AiAnalysisView() {
                     onChange={(e) => setSkills(e.target.value)}
                     placeholder="React, TypeScript, Testing…"
                     className="min-h-20"
-                    aria-invalid={!!errors.skills}
                   />
-                  <FieldDescription>Separate skills with commas.</FieldDescription>
-                  <FieldError>{errors.skills}</FieldError>
-                </Field>
-                <Field orientation="horizontal" className="rounded-lg border border-dashed p-3">
-                  <Switch id="analysis-fail" checked={simulateFailure} onCheckedChange={setSimulateFailure} />
-                  <FieldLabel htmlFor="analysis-fail" className="font-normal text-muted-foreground">
-                    Demo: simulate a failed request
-                  </FieldLabel>
+                  <FieldDescription>Optional. Separate skills with commas.</FieldDescription>
                 </Field>
               </FieldGroup>
               <Button type="submit" disabled={status === 'loading'}>
@@ -182,9 +184,7 @@ export function AiAnalysisView() {
                   <Sparkles />
                 </EmptyMedia>
                 <EmptyTitle>No analysis yet</EmptyTitle>
-                <EmptyDescription>
-                  Fill in the job details and select Analyse job. Results use illustrative sample data.
-                </EmptyDescription>
+                <EmptyDescription>Fill in the job details and select Analyse job.</EmptyDescription>
               </EmptyHeader>
             </Empty>
           )}
@@ -206,8 +206,8 @@ export function AiAnalysisView() {
               <AlertCircle />
               <AlertTitle>Analysis failed</AlertTitle>
               <AlertDescription>
-                <p>We couldn&apos;t reach the analysis service. Your inputs are still here — try again.</p>
-                <Button variant="outline" size="sm" className="mt-3" onClick={() => { setSimulateFailure(false); void analyse() }}>
+                <p>We couldn&apos;t analyse this job description. Your inputs are still here — try again.</p>
+                <Button variant="outline" size="sm" className="mt-3" onClick={() => void analyse()}>
                   <RotateCcw />
                   Retry
                 </Button>
@@ -215,7 +215,7 @@ export function AiAnalysisView() {
             </Alert>
           )}
 
-          {status === 'success' && result && (
+          {status === 'success' && analysis && (
             <>
               <div className="flex flex-col gap-2 rounded-xl border bg-card p-3 sm:flex-row sm:items-center">
                 <label htmlFor="analysis-target" className="text-sm text-muted-foreground sm:shrink-0">
@@ -238,7 +238,7 @@ export function AiAnalysisView() {
                   Save analysis
                 </Button>
               </div>
-              <AnalysisResults analysis={result} />
+              <AnalysisResults analysis={analysis} />
             </>
           )}
         </section>

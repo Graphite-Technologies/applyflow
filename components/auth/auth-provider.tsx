@@ -1,12 +1,7 @@
 'use client'
 
 import { createContext, useContext } from 'react'
-
-export interface AuthUser {
-  id: string
-  email: string | null
-  fullName: string | null
-}
+import type { AuthUser } from '@/lib/types'
 
 const AuthContext = createContext<AuthUser | null>(null)
 

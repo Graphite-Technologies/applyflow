@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PageContainer, PageHeader } from '@/components/layout/page-header'
-import { todayIso } from '@/lib/dates'
+import { useToday } from '@/lib/hooks/use-today'
 import { useInterviews } from '@/lib/queries/interviews'
 import { InterviewCard } from './interview-card'
 import { ScheduleInterviewDialog } from './schedule-interview-dialog'
@@ -14,10 +14,11 @@ import { ScheduleInterviewDialog } from './schedule-interview-dialog'
 export function InterviewsView() {
   const interviewsQuery = useInterviews()
   const interviews = interviewsQuery.data ?? []
+  const today = useToday()
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const key = (i: { date: string; time: string }) => `${i.date}${i.time}`
-  const upcoming = interviews.filter((i) => i.date >= todayIso()).sort((a, b) => key(a).localeCompare(key(b)))
-  const past = interviews.filter((i) => i.date < todayIso()).sort((a, b) => key(b).localeCompare(key(a)))
+  const upcoming = interviews.filter((i) => today !== null && i.date >= today).sort((a, b) => key(a).localeCompare(key(b)))
+  const past = interviews.filter((i) => today !== null && i.date < today).sort((a, b) => key(b).localeCompare(key(a)))
 
   const emptyState = (title: string, description: string, action = false) => (
     <Empty className="rounded-xl border bg-card py-16">

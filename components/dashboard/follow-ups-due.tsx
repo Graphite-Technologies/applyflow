@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { daysUntil, formatDate, relativeDayLabel } from '@/lib/dates'
+import { useToday } from '@/lib/hooks/use-today'
 import { useApplications } from '@/lib/queries/applications'
 import { useUpdateApplication } from '@/lib/queries/mutations'
 import { cn } from '@/lib/utils'
@@ -14,9 +15,10 @@ import { cn } from '@/lib/utils'
 export function FollowUpsDue() {
   const applicationsQuery = useApplications()
   const updateApplication = useUpdateApplication()
+  const today = useToday()
   const applications = applicationsQuery.data ?? []
   const due = applications
-    .filter((a) => a.followUpDate && !['offer', 'rejected'].includes(a.status) && daysUntil(a.followUpDate) <= 7)
+    .filter((a) => a.followUpDate && !['offer', 'rejected'].includes(a.status) && daysUntil(a.followUpDate, today) <= 7)
     .sort((a, b) => (a.followUpDate ?? '').localeCompare(b.followUpDate ?? ''))
     .slice(0, 5)
 
@@ -39,7 +41,7 @@ export function FollowUpsDue() {
         ) : (
           <ul className="flex flex-col divide-y">
             {due.map((app) => {
-              const overdue = daysUntil(app.followUpDate!) < 0
+              const overdue = daysUntil(app.followUpDate!, today) < 0
               return (
                 <li key={app.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -50,7 +52,7 @@ export function FollowUpsDue() {
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-0.5">
                     <span className={cn('text-xs font-medium', overdue ? 'text-destructive' : 'text-foreground')}>
-                      {relativeDayLabel(app.followUpDate!)}
+                      {relativeDayLabel(app.followUpDate!, today)}
                     </span>
                     <span className="text-xs text-muted-foreground tabular-nums">{formatDate(app.followUpDate, 'd MMM')}</span>
                   </div>

@@ -2,8 +2,17 @@
 
 Personal job application tracking and AI-assisted job preparation platform.
 
-- **Stack**: Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui, Supabase (Auth + PostgreSQL).
-- **Current state**: The UI is a polished, v0-generated prototype backed by mock data and an in-memory store (`lib/store.tsx`). Supabase is wired at the client/SSR layer and schema level; CRUD and auth integration land in later phases.
+- **Stack**: Next.js 16 (App Router), TypeScript, Tailwind CSS, shadcn/ui, Supabase (Auth + PostgreSQL + RLS), TanStack Query, and the DeepSeek API for AI job analysis.
+- **Current state**: Fully implemented. Authentication, applications, board, interviews, notes, profile, settings, notifications, dashboard metrics, and AI job analysis are all wired to Supabase with RLS-enforced ownership.
+
+## Features
+
+- Email/password sign-up, sign-in, sign-out, and password recovery (Supabase Auth).
+- Applications: create, edit, delete, search, filter, sort, and status tracking, plus a drag-and-drop Kanban board.
+- Interviews and notes attached to applications, with ownership enforced at the database level (RLS + composite foreign keys).
+- Dashboard with live statistics, upcoming interviews, follow-ups due, and notifications.
+- Candidate profile and settings (notification preferences, timezone).
+- AI job analysis via DeepSeek — server-side, Zod-validated, and persisted to `job_analyses`.
 
 ## Supabase setup
 

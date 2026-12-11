@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, CalendarPlus, ExternalLink, FileSearch, Loader2, Pencil, Sparkles, Trash2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -14,7 +14,8 @@ import { InterviewCard } from '@/components/interviews/interview-card'
 import { ScheduleInterviewDialog } from '@/components/interviews/schedule-interview-dialog'
 import { PageContainer, PageHeader } from '@/components/layout/page-header'
 import { WORK_ARRANGEMENT_LABEL } from '@/lib/constants'
-import { formatDate, todayIso } from '@/lib/dates'
+import { formatDate } from '@/lib/dates'
+import { useToday } from '@/lib/hooks/use-today'
 import { useApplication } from '@/lib/queries/applications'
 import { useAnalysis } from '@/lib/queries/analysis'
 import { useInterviews } from '@/lib/queries/interviews'
@@ -29,6 +30,7 @@ export function ApplicationDetailView({ id }: { id: string }) {
   const interviewsQuery = useInterviews()
   const notesQuery = useNotes(id)
   const analysisQuery = useAnalysis(id)
+  const today = useToday()
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [scheduleOpen, setScheduleOpen] = useState(false)
@@ -53,7 +55,7 @@ export function ApplicationDetailView({ id }: { id: string }) {
             <EmptyDescription>Something went wrong. Refresh to try again.</EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Button render={<Link href="/dashboard/applications" />}>Back to applications</Button>
+            <Link href="/dashboard/applications" className={buttonVariants()}>Back to applications</Link>
           </EmptyContent>
         </Empty>
       </PageContainer>
@@ -73,7 +75,7 @@ export function ApplicationDetailView({ id }: { id: string }) {
             <EmptyDescription>It may have been deleted, or the link is incorrect.</EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Button render={<Link href="/dashboard/applications" />}>Back to applications</Button>
+            <Link href="/dashboard/applications" className={buttonVariants()}>Back to applications</Link>
           </EmptyContent>
         </Empty>
       </PageContainer>
@@ -98,10 +100,10 @@ export function ApplicationDetailView({ id }: { id: string }) {
     <PageContainer>
       <PageHeader
         eyebrow={
-          <Button variant="ghost" size="sm" className="-ml-2.5 w-fit text-muted-foreground" render={<Link href="/dashboard/applications" />}>
+          <Link href="/dashboard/applications" className={buttonVariants({ variant: 'ghost', size: 'sm', className: '-ml-2.5 w-fit text-muted-foreground' })}>
             <ArrowLeft />
             Applications
-          </Button>
+          </Link>
         }
         title={app.title}
         description={<span className="text-base text-foreground">{app.company}</span>}
@@ -143,11 +145,11 @@ export function ApplicationDetailView({ id }: { id: string }) {
               ))}
             </dl>
             {app.jobUrl ? (
-              <Button variant="outline" className="w-full" render={<a href={app.jobUrl} target="_blank" rel="noopener noreferrer" />}>
+              <a href={app.jobUrl} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'outline', className: 'w-full' })}>
                 View job posting
                 <ExternalLink />
                 <span className="sr-only">(opens in a new tab)</span>
-              </Button>
+              </a>
             ) : (
               <p className="text-sm text-muted-foreground">No job URL saved.</p>
             )}
@@ -202,10 +204,10 @@ export function ApplicationDetailView({ id }: { id: string }) {
               ) : analysis ? (
                 <div className="flex flex-col gap-3">
                   <div className="flex justify-end">
-                    <Button variant="outline" size="sm" render={<Link href={`/dashboard/ai-analysis?applicationId=${app.id}`} />}>
+                    <Link href={`/dashboard/ai-analysis?applicationId=${app.id}`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
                       <Sparkles />
                       Re-run analysis
-                    </Button>
+                    </Link>
                   </div>
                   <AnalysisResults analysis={analysis} />
                 </div>
@@ -219,10 +221,10 @@ export function ApplicationDetailView({ id }: { id: string }) {
                     <EmptyDescription>Analyse this job description to see skill matches and interview topics.</EmptyDescription>
                   </EmptyHeader>
                   <EmptyContent>
-                    <Button render={<Link href={`/dashboard/ai-analysis?applicationId=${app.id}`} />}>
+                    <Link href={`/dashboard/ai-analysis?applicationId=${app.id}`} className={buttonVariants()}>
                       <Sparkles />
                       Analyse with AI
-                    </Button>
+                    </Link>
                   </EmptyContent>
                 </Empty>
               )}
@@ -248,7 +250,7 @@ export function ApplicationDetailView({ id }: { id: string }) {
               ) : (
                 <div className="flex flex-col gap-3">
                   {appInterviews.map((i) => (
-                    <InterviewCard key={i.id} interview={i} past={i.date < todayIso()} />
+                    <InterviewCard key={i.id} interview={i} past={today !== null && i.date < today} />
                   ))}
                 </div>
               )}

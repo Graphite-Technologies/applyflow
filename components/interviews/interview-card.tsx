@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { INTERVIEW_TYPE_LABEL } from '@/lib/constants'
 import { formatDate, formatTime, relativeDayLabel } from '@/lib/dates'
+import { useToday } from '@/lib/hooks/use-today'
 import { useApplications } from '@/lib/queries/applications'
 import { useDeleteInterview } from '@/lib/queries/mutations'
 import type { Interview } from '@/lib/types'
@@ -28,6 +29,7 @@ export function InterviewDateTile({ date, muted = false }: { date: string; muted
 export function InterviewCard({ interview, past = false }: { interview: Interview; past?: boolean }) {
   const applicationsQuery = useApplications()
   const deleteInterview = useDeleteInterview()
+  const today = useToday()
   const app = (applicationsQuery.data ?? []).find((a) => a.id === interview.applicationId)
 
   return (
@@ -57,7 +59,7 @@ export function InterviewCard({ interview, past = false }: { interview: Intervie
             <Clock className="size-3.5" aria-hidden="true" />
             <dd>
               {formatDate(interview.date, 'EEE d MMM')} · {formatTime(interview.time)} · {interview.durationMinutes} min
-              {!past && <span className="ml-1.5 font-medium text-primary">{relativeDayLabel(interview.date)}</span>}
+              {!past && <span className="ml-1.5 font-medium text-primary">{relativeDayLabel(interview.date, today)}</span>}
             </dd>
           </div>
           {interview.interviewer && (

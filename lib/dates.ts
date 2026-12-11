@@ -24,12 +24,14 @@ export function formatTime(time: string): string {
   return format(d, 'h:mm a')
 }
 
-export function daysUntil(date: string): number {
-  return differenceInCalendarDays(parseISO(date), parseISO(todayIso()))
+export function daysUntil(date: string, today: string | null): number {
+  if (!today) return 0
+  return differenceInCalendarDays(parseISO(date), parseISO(today))
 }
 
-export function relativeDayLabel(date: string): string {
-  const diff = daysUntil(date)
+export function relativeDayLabel(date: string, today: string | null): string {
+  if (!today) return ''
+  const diff = daysUntil(date, today)
   if (diff === 0) return 'Today'
   if (diff === 1) return 'Tomorrow'
   if (diff === -1) return 'Yesterday'
@@ -39,4 +41,16 @@ export function relativeDayLabel(date: string): string {
 
 export function nowIso(): string {
   return new Date().toISOString()
+}
+
+/**
+ * Returns the time-of-day greeting for a given local hour (0-23).
+ * - Good morning: 05:00–11:59
+ * - Good afternoon: 12:00–16:59
+ * - Good evening: 17:00–04:59
+ */
+export function greetingForHour(hour: number): string {
+  if (hour >= 5 && hour < 12) return 'Good morning'
+  if (hour >= 12 && hour < 17) return 'Good afternoon'
+  return 'Good evening'
 }

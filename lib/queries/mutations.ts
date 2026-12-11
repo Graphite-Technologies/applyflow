@@ -12,6 +12,7 @@ import { createNote, deleteNote } from '@/lib/mutations/notes'
 import { updateProfile, updateTimezone, updateNotificationPreferences } from '@/lib/mutations/profile'
 import { markAllNotificationsRead, markNotificationRead } from '@/lib/mutations/notifications'
 import { saveAnalysis } from '@/lib/mutations/analysis'
+import { analyzeJob } from '@/lib/mutations/analyze'
 import type { Application } from '@/lib/types'
 import { applicationKeys } from './applications'
 import { interviewKeys } from './interviews'
@@ -166,6 +167,12 @@ export function useMarkAllNotificationsRead() {
 }
 
 // Analysis ------------------------------------------------------------------
+
+export function useAnalyzeJob() {
+  return useMutation({
+    mutationFn: (input: unknown) => analyzeJob(input).then(unwrap),
+  })
+}
 
 export function useSaveAnalysis() {
   const qc = useQueryClient()

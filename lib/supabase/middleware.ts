@@ -51,11 +51,18 @@ export async function updateSession(request: NextRequest) {
   const pathname = request.nextUrl.pathname
 
   // Authoritative server-side check. getUser() validates the session against the
-  // Auth server rather than only verifying the JWT signature locally.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  const authenticated = Boolean(user)
+  // Auth server rather than only verifying the JWT signature locally. A
+  // transient network/auth failure must fail closed: an unverifiable user is
+  // treated as unauthenticated so protected routes are never exposed.
+  let authenticated = false
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    authenticated = Boolean(user)
+  } catch {
+    authenticated = false
+  }
 
   let redirectPath: string | null = null
   if (pathname.startsWith(PROTECTED_PREFIX) && !authenticated) {

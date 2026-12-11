@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { PageContainer, PageHeader } from '@/components/layout/page-header'
 import { STATUSES, WORK_ARRANGEMENTS, WORK_ARRANGEMENT_LABEL } from '@/lib/constants'
 import { daysUntil, formatDate } from '@/lib/dates'
+import { useToday } from '@/lib/hooks/use-today'
 import { useApplications } from '@/lib/queries/applications'
 import type { Application } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -48,7 +49,8 @@ function sortApps(apps: Application[], sort: string) {
 export function ApplicationsView() {
   const searchParams = useSearchParams()
   const applicationsQuery = useApplications()
-  const applications = applicationsQuery.data ?? []
+  const applications = useMemo(() => applicationsQuery.data ?? [], [applicationsQuery.data])
+  const today = useToday()
   const [query, setQuery] = useState(searchParams.get('q') ?? '')
   const [status, setStatus] = useState('all')
   const [arrangement, setArrangement] = useState('all')
@@ -222,7 +224,7 @@ export function ApplicationsView() {
                 </TableHeader>
                 <TableBody>
                   {visible.map((app) => {
-                    const followUpSoon = app.followUpDate && daysUntil(app.followUpDate) <= 0
+                    const followUpSoon = app.followUpDate && daysUntil(app.followUpDate, today) <= 0
                     return (
                       <TableRow key={app.id}>
                         <TableCell className="max-w-48 pl-4">

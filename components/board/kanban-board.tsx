@@ -13,7 +13,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { AddApplicationDialog } from '@/components/applications/application-dialogs'
 import { StatusDot } from '@/components/applications/status-badge'
 import { PageContainer, PageHeader } from '@/components/layout/page-header'

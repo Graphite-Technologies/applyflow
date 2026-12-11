@@ -39,8 +39,9 @@ export async function deleteInterview(id: string): Promise<Result<null>> {
   if (!user) return { data: null, error: 'You are not signed in.' }
 
   const supabase = await createClient()
-  const { error } = await supabase.from('interviews').delete().eq('id', id)
+  const { data, error } = await supabase.from('interviews').delete().eq('id', id).select('id')
 
   if (error) return { data: null, error: error.message }
+  if (!data || data.length === 0) return { data: null, error: 'Not found.' }
   return { data: null, error: null }
 }

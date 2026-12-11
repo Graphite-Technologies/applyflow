@@ -3,10 +3,10 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Loader2, MailCheck } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff, Loader2, MailCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -78,6 +78,61 @@ function TextField({
   )
 }
 
+function PasswordField({
+  id,
+  label,
+  error,
+  hint,
+  description,
+  autoComplete,
+  value,
+  onChange,
+}: {
+  id: string
+  label: string
+  error?: string
+  hint?: React.ReactNode
+  description?: React.ReactNode
+  autoComplete?: string
+  value: string
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void
+}) {
+  const [visible, setVisible] = useState(false)
+
+  return (
+    <Field data-invalid={!!error || undefined}>
+      <div className="flex items-center justify-between gap-2">
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        {hint}
+      </div>
+      <div className="relative">
+        <Input
+          id={id}
+          type={visible ? 'text' : 'password'}
+          autoComplete={autoComplete}
+          value={value}
+          onChange={onChange}
+          aria-invalid={!!error}
+          className="pr-9"
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={visible ? 'Hide password' : 'Show password'}
+          aria-pressed={visible}
+          onClick={() => setVisible((v) => !v)}
+          className="absolute top-1 right-1 text-muted-foreground hover:text-foreground"
+        >
+          {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+        </Button>
+      </div>
+      {description && <FieldDescription>{description}</FieldDescription>}
+      <FieldError>{error}</FieldError>
+    </Field>
+  )
+}
+
 export function LoginForm() {
   const router = useRouter()
   const [email, setEmail] = useState('')
@@ -131,10 +186,9 @@ export function LoginForm() {
               onChange={(e) => setEmail(e.target.value)}
               error={errors.email}
             />
-            <TextField
+            <PasswordField
               id="login-password"
               label="Password"
-              type="password"
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -226,7 +280,7 @@ export function SignupForm() {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
-          <Button render={<Link href="/login" />}>Back to sign in</Button>
+          <Link href="/login" className={buttonVariants()}>Back to sign in</Link>
         </CardContent>
       </Card>
     )
@@ -243,12 +297,15 @@ export function SignupForm() {
           <FieldGroup>
             <TextField id="signup-name" label="Full name" autoComplete="name" value={values.name} onChange={set('name')} error={errors.name} />
             <TextField id="signup-email" label="Email" type="email" autoComplete="email" value={values.email} onChange={set('email')} error={errors.email} />
-            <Field data-invalid={!!errors.password || undefined}>
-              <FieldLabel htmlFor="signup-password">Password</FieldLabel>
-              <Input id="signup-password" type="password" autoComplete="new-password" value={values.password} onChange={set('password')} aria-invalid={!!errors.password} />
-              <FieldDescription>At least 8 characters.</FieldDescription>
-              <FieldError>{errors.password}</FieldError>
-            </Field>
+            <PasswordField
+              id="signup-password"
+              label="Password"
+              autoComplete="new-password"
+              value={values.password}
+              onChange={set('password')}
+              error={errors.password}
+              description="At least 8 characters."
+            />
           </FieldGroup>
           {formError && <p className="text-sm text-destructive">{formError}</p>}
           <Button type="submit" disabled={submitting}>
@@ -316,7 +373,7 @@ export function ForgotPasswordForm() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
-            <Button render={<Link href="/login" />}>Back to sign in</Button>
+            <Link href="/login" className={buttonVariants()}>Back to sign in</Link>
             <Button variant="ghost" onClick={() => setSentTo(null)}>
               Use a different email
             </Button>
@@ -341,10 +398,10 @@ export function ForgotPasswordForm() {
             </form>
           </CardContent>
           <CardFooter className="justify-center">
-            <Button variant="ghost" size="sm" render={<Link href="/login" />}>
+            <Link href="/login" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
               <ArrowLeft />
               Back to sign in
-            </Button>
+            </Link>
           </CardFooter>
         </>
       )}
@@ -395,19 +452,17 @@ export function UpdatePasswordForm() {
       <CardContent>
         <form noValidate className="flex flex-col gap-6" onSubmit={handleSubmit}>
           <FieldGroup>
-            <TextField
+            <PasswordField
               id="reset-password"
               label="New password"
-              type="password"
               autoComplete="new-password"
               value={values.password}
               onChange={set('password')}
               error={errors.password}
             />
-            <TextField
+            <PasswordField
               id="reset-confirm"
               label="Confirm new password"
-              type="password"
               autoComplete="new-password"
               value={values.confirm}
               onChange={set('confirm')}

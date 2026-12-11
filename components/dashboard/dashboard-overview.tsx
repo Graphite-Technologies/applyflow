@@ -1,12 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuthUser } from '@/components/auth/auth-provider'
 import { AddApplicationDialog } from '@/components/applications/application-dialogs'
 import { PageContainer, PageHeader } from '@/components/layout/page-header'
-import { formatDate, todayIso } from '@/lib/dates'
+import { formatDate, greetingForHour } from '@/lib/dates'
+import { useToday } from '@/lib/hooks/use-today'
 import { FollowUpsDue } from './follow-ups-due'
 import { RecentApplications } from './recent-applications'
 import { StatCards } from './stat-cards'
@@ -16,13 +17,19 @@ import { UpcomingInterviews } from './upcoming-interviews'
 export function DashboardOverview() {
   const user = useAuthUser()
   const [addOpen, setAddOpen] = useState(false)
+  const [greeting, setGreeting] = useState('Good morning')
+  const today = useToday()
   const firstName = (user?.fullName || 'there').trim().split(' ')[0]
+
+  useEffect(() => {
+    setGreeting(greetingForHour(new Date().getHours()))
+  }, [])
 
   return (
     <PageContainer>
       <PageHeader
-        eyebrow={<p className="text-sm text-muted-foreground">{formatDate(todayIso(), 'EEEE, d MMMM')}</p>}
-        title={`Good morning, ${firstName}`}
+        eyebrow={<p className="text-sm text-muted-foreground">{today ? formatDate(today, 'EEEE, d MMMM') : '\u00A0'}</p>}
+        title={`${greeting}, ${firstName}`}
         description="Here's how your job search is going. Keep follow-ups moving and prepare for what's next."
         actions={
           <Button onClick={() => setAddOpen(true)}>

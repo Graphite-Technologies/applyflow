@@ -70,15 +70,25 @@ export interface Notification {
   read: boolean
 }
 
-export interface AiAnalysis {
+/**
+ * The authenticated user's identity, resolved server-side and injected into
+ * client components via the AuthProvider. Never trust a browser-supplied id.
+ */
+export interface AuthUser {
+  id: string
+  email: string | null
+  fullName: string | null
+}
+
+import type { AnalysisResult } from './validations/analysis'
+
+export type { AnalysisResult }
+
+/**
+ * A saved analysis: the seven-field validated result plus the metadata the UI
+ * needs to display it (job title and when it was produced).
+ */
+export interface AiAnalysis extends AnalysisResult {
   jobTitle: string
-  summary: string
-  requiredSkills: string[]
-  preferredSkills: string[]
-  matchingSkills: string[]
-  skillGaps: string[]
-  interviewTopics: string[]
-  recommendations: string[]
-  matchScore: number
   analysedAt: string
 }

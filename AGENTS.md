@@ -7,15 +7,23 @@ and AI-assisted job preparation platform.
 
 ## Stack
 
-- Next.js App Router
+- Next.js 16 (App Router)
 - TypeScript
 - Tailwind CSS
 - shadcn/ui
-- Supabase Auth and PostgreSQL
+- Supabase Auth, PostgreSQL, and RLS
 - TanStack Query
-- React Hook Form
 - Zod
 - DeepSeek API for job analysis
+- Vitest (unit testing)
+
+## Development commands
+
+- `npm run dev` — start the development server.
+- `npm run build` — production build (runs TypeScript validation).
+- `npx tsc --noEmit` — type check.
+- `npm run lint` — ESLint (Next.js flat config).
+- `npm test` — Vitest unit tests.
 
 ## Engineering rules
 

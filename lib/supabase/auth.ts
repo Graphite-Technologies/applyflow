@@ -1,10 +1,5 @@
 import { createClient } from './server'
-
-export interface AuthUser {
-  id: string
-  email: string | null
-  fullName: string | null
-}
+import type { AuthUser } from '@/lib/types'
 
 /**
  * Authoritative server-side check of the current Supabase user.

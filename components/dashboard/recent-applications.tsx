@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { StatusBadge } from '@/components/applications/status-badge'
@@ -20,10 +20,10 @@ export function RecentApplications() {
         <CardTitle>Recent applications</CardTitle>
         <CardDescription>The latest roles you added.</CardDescription>
         <CardAction>
-          <Button variant="ghost" size="sm" render={<Link href="/dashboard/applications" />}>
+          <Link href="/dashboard/applications" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
             View all
             <ArrowRight />
-          </Button>
+          </Link>
         </CardAction>
       </CardHeader>
       <CardContent className="px-0">

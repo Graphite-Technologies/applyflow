@@ -3,34 +3,29 @@
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentUser } from '@/lib/supabase/auth'
-import type { AiAnalysis } from '@/lib/types'
+import { analysisResultSchema } from '@/lib/validations/analysis'
 
 type Result<T> = { data: T | null; error: string | null }
 
-const analysisSchema = z.object({
+const saveAnalysisSchema = z.object({
   applicationId: z.string().uuid(),
   jobTitle: z.string().trim().max(160),
   company: z.string().trim().max(120),
   jobDescription: z.string().max(10000),
-  analysis: z.object({
-    jobTitle: z.string(),
-    summary: z.string(),
-    requiredSkills: z.array(z.string()),
-    preferredSkills: z.array(z.string()),
-    matchingSkills: z.array(z.string()),
-    skillGaps: z.array(z.string()),
-    interviewTopics: z.array(z.string()),
-    recommendations: z.array(z.string()),
-    matchScore: z.number(),
-    analysedAt: z.string(),
-  }),
+  analysis: analysisResultSchema,
 })
 
+/**
+ * Persists a validated analysis result. Ownership is derived from the
+ * authenticated server session (never the browser), and the composite
+ * (application_id, user_id) foreign key + RLS enforce that a linked
+ * application belongs to the same user.
+ */
 export async function saveAnalysis(input: unknown): Promise<Result<null>> {
   const user = await getCurrentUser()
   if (!user) return { data: null, error: 'You are not signed in.' }
 
-  const parsed = analysisSchema.safeParse(input)
+  const parsed = saveAnalysisSchema.safeParse(input)
   if (!parsed.success) return { data: null, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }
 
   const supabase = await createClient()
