@@ -31,6 +31,7 @@ import { useUpdateNotificationPreferences, useUpdateTimezone } from '@/lib/queri
 
 const TIMEZONES = [
   { value: 'UTC', label: 'UTC' },
+  { value: 'Africa/Lagos', label: 'West Africa Time (WAT) — UTC+01:00' },
   { value: 'Europe/London', label: 'London (GMT)' },
   { value: 'Europe/Berlin', label: 'Berlin (CET)' },
   { value: 'America/New_York', label: 'New York (ET)' },

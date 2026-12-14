@@ -217,12 +217,12 @@ export function AiAnalysisView() {
 
           {status === 'success' && analysis && (
             <>
-              <div className="flex flex-col gap-2 rounded-xl border bg-card p-3 sm:flex-row sm:items-center">
+              <div className="flex flex-col gap-2 rounded-xl border bg-card p-3 sm:flex-row sm:flex-wrap sm:items-center">
                 <label htmlFor="analysis-target" className="text-sm text-muted-foreground sm:shrink-0">
                   Save to
                 </label>
                 <Select items={appItems} value={targetAppId || null} onValueChange={(v) => setTargetAppId((v as string) ?? '')}>
-                  <SelectTrigger id="analysis-target" className="w-full sm:flex-1">
+                  <SelectTrigger id="analysis-target" className="w-full sm:min-w-40 sm:flex-1">
                     <SelectValue placeholder="Choose an application" />
                   </SelectTrigger>
                   <SelectContent>
